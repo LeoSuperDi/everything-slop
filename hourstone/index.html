@@ -313,6 +313,12 @@ body.still #game { transition: filter .3s; }
 #comboN { position: absolute; right: calc(var(--gx) + 14px); top: calc(var(--gy) + 126px); font: 26px/1 var(--osd); color: var(--glow); text-shadow: 0 1px 8px rgba(0, 0, 0, .5); pointer-events: none; }
 @media (max-width: 700px) { #comboN { top: calc(var(--gy) + 104px); } }
 /* trick callout in the middle of the screen, and first-time hints */
+#cut { position: fixed; inset: 0; display: grid; place-items: center; padding: 20px; background: var(--ink); opacity: 0; pointer-events: none; transition: opacity .4s; text-align: center; }
+#cut.on { opacity: 1; }
+#cut small { display: block; margin-bottom: 12px; font: 26px/1 var(--osd); color: var(--dim); }
+#cut b { font: 800 64px/1 var(--display); text-wrap: balance; }
+#hud.free #parN, #hud.free #ghostN, #hud.free #hearts, #hud.free #shardN, #hud.free #score { display: none; }
+.srow .mdl.plain::before { display: none; }
 #callout { position: fixed; left: 50%; top: 24%; transform: translateX(-50%); pointer-events: none; text-align: center; opacity: 0; }
 #callout b { display: block; font: 900 clamp(34px, 5.5vw, 64px)/1 var(--display); color: #fff; text-shadow: 0 3px 0 #14162e, 0 6px 18px rgba(0, 0, 0, .35); }
 #callout small { display: block; margin-top: 6px; font: 26px/1 var(--osd); color: #ffcf3f; text-shadow: 0 2px 0 #14162e; }
@@ -348,7 +354,7 @@ body.still #game { transition: filter .3s; }
 <div id="title" class="ov"><div class="osd rec" id="titleOsd">REC 00:00:00</div><div class="wrap">
   <h1>Hourstone</h1>
   <p class="tag">Arlo Finch needs one photo of the yeti. He's about to chase it through 66 million years.</p>
-  <div class="menu"><button class="mi go" id="bPlay">New game</button><button class="mi" id="bCont">Continue</button><button class="mi" id="bSet">Settings</button></div>
+  <div class="menu"><button class="mi go" id="bPlay">New game</button><button class="mi" id="bCont">Continue</button><button class="mi" id="bFree">Free ride</button><button class="mi" id="bSet">Settings</button></div>
   <p class="savenote" id="saveNote">Progress saves in this browser.</p>
   <p class="keys"><kbd>Space</kbd> jump &nbsp; <kbd>←</kbd> brake <kbd>→</kbd> push, or flip in the air &nbsp; <kbd>↓</kbd> tuck, or grab in the air &nbsp; <kbd>Shift</kbd> boost &nbsp; <kbd>P</kbd> pause</p>
 </div></div>
@@ -368,6 +374,7 @@ body.still #game { transition: filter .3s; }
 <div id="chapterCard" class="ov hidden"><div id="ccNum">TAPE 1</div><div id="ccEra">Today</div><div id="ccTitle">The North Woods</div></div>
 
 <div id="flash"></div>
+<div id="cut" aria-live="polite"><div><small id="cutA"></small><b id="cutB"></b></div></div>
 <div id="reel" class="hidden" aria-live="polite"><div class="stl">Still</div><div class="wrap" id="reelWrap"><div class="burst" id="reelBurst"></div><div class="win"><div class="track" id="reelTrack"></div><div class="fade"></div><div class="mark"></div></div></div><div class="res" id="reelRes"></div></div>
 <div id="lbTop" class="hidden"></div>
 <div id="dlg" class="hidden" role="dialog" aria-live="polite"><canvas id="face" width="192" height="192"></canvas><div><div id="dlgName"></div><div id="dlgText"></div></div><div id="dlgMore">SPACE</div></div>
@@ -496,12 +503,12 @@ function makeObs(k, x, R) {
   return o;
 }
 function mixHex(a, b, t) { const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16), m = sh => Math.round(((pa >> sh) & 255) * (1 - t) + ((pb >> sh) & 255) * t); return '#' + ((1 << 24) | (m(16) << 16) | (m(8) << 8) | m(0)).toString(16).slice(1); }
-function buildLevel(ci, si) {
-  const C = CH[ci], S = C.stages[si], R = rng(1000 + ci * 37 + si * 11), Z0 = ZONES[C.zone];
+function buildLevel(ci, si, free) { /* free ride: si only picks the light (day, dusk, night) */
+  const C = CH[ci], S = free ? { kind: 'free', len: 26000, name: 'Free ride' } : C.stages[si], R = rng(free ? (Math.random() * 1e9) | 0 : 1000 + ci * 37 + si * 11), Z0 = ZONES[C.zone];
   /* stage 1 flows (more kickers, fewer obstacles), stage 2 is technical (more drops, gaps and the era's feature), the chase is busy; each has its own light */
-  const style = si === 0 ? 'flow' : si === 1 ? 'tech' : 'chase', tint = [null, ['#ffb070', 0.28], ['#2a2a58', 0.32]][si];
+  const style = free || si === 0 ? 'flow' : si === 1 ? 'tech' : 'chase', tint = (free ? [null, ['#ff9a5a', 0.36], ['#141838', 0.6]] : [null, ['#ffb070', 0.28], ['#2a2a58', 0.32]])[si]; /* free ride goes properly dark at night */
   const Z = tint ? Object.assign({}, Z0, { sky: Z0.sky.map(c => mixHex(c, tint[0], tint[1])), far: mixHex(Z0.far, tint[0], tint[1] * 0.6), far2: mixHex(Z0.far2, tint[0], tint[1] * 0.6) }) : Z0;
-  const diff = clamp(ci / 5 * 0.75 + si * 0.1, 0, 1);
+  const diff = free ? 0.12 : clamp(ci / 5 * 0.75 + si * 0.1, 0, 1);
   const gy = [], gap = [], obs = [], shards = [], kickers = [], cps = [], deco = [];
   let y = 0;
   const cand = []; /* candidate shard spots, three are chosen at the end */
@@ -538,12 +545,13 @@ function buildLevel(ci, si) {
     else if (r < 0.8) { const len = 900 + R() * 700, gr = 0.2 + R() * 0.1; seg(len, () => STEP * gr); placeObs(x0, X()); placeShards(x0, X()); } /* moguls removed: a clean run instead */
     else { const len = 700 + R() * 500, gr = 0.04 + R() * 0.03; seg(len, () => STEP * gr); placeObs(x0, X()); placeShards(x0, X()); }
   }
-  { const end = X(); for (let k = 0; k < 3; k++) { const pool = cand.filter(c => c.x >= end * k / 3 && c.x < end * (k + 1) / 3 && c.x > 900); let c = pool.length ? pool[Math.floor(R() * pool.length)] : { x: end * (k + 0.5) / 3, dy: -34 }; if (!c.kick) { let ix = Math.floor(c.x / STEP); while (ix < gap.length - 2 && (gap[ix] || gap[ix + 1] || gap[ix - 1])) ix++; c = { x: ix * STEP, dy: -34 }; } shards.push({ x: c.x, dy: c.dy, got: false }); }
+  if (!free) { const end = X(); for (let k = 0; k < 3; k++) { const pool = cand.filter(c => c.x >= end * k / 3 && c.x < end * (k + 1) / 3 && c.x > 900); let c = pool.length ? pool[Math.floor(R() * pool.length)] : { x: end * (k + 0.5) / 3, dy: -34 }; if (!c.kick) { let ix = Math.floor(c.x / STEP); while (ix < gap.length - 2 && (gap[ix] || gap[ix + 1] || gap[ix - 1])) ix++; c = { x: ix * STEP, dy: -34 }; } shards.push({ x: c.x, dy: c.dy, got: false }); }
     for (const sh of shards) { const o = obs.find(o => !o.fly && !o.vx && Math.abs(o.x - sh.x) < o.w / 2 + 44); if (o) sh.dy = Math.min(sh.dy, -((o.k === 'geyser' ? 84 : o.h) + 64)); } } /* never inside an obstacle: hang it above, where the jump over it passes */
   const finish = X() + 300; seg(1600, () => STEP * 0.05);
   const decoOk = x => { const i = Math.floor(x / STEP); if (i < 4 || i > gy.length - 5) return false; for (let k = i - 5; k <= i + 5; k++) if (gap[k]) return false; if (Math.abs(gy[i + 3] - gy[i - 3]) / 60 > 0.55) return false; return !kickers.some(([a, b]) => x > a - 80 && x < b + 120); };
   for (let x = 200; x < X(); x += 90 + R() * 260) { const d = { x, s: 0.7 + R() * 0.7, v: R() }; if (decoOk(x)) deco.push(d); }
   L = { finds: [], recent: [], combo: 0, comboT: 0, maxCombo: 0, boost: 0, st: { doubles: 0, grabs: 0, boostT: 0, close: 0 }, ci, si, C, Z, S, gy, gap, obs, shards, kickers, cps, deco, finish, n: gy.length, cp: cps[0], time: 0, score: 0, got: 0, tricks: 0, crashes: 0, lostT: 0 };
+  L.free = !!free;
   if (S.kind === 'chase' || S.kind === 'escape') L.yeti = { x: 900, y: 0, s: 400, ph: 0, air: 0, vy: 0, friendly: S.kind === 'escape' };
   if (S.kind === 'escape') L.lava = { x: -900, s: 430 };
   L.chaseBase = 560 + ci * 18;
@@ -711,7 +719,7 @@ function stepPlayer(dt) {
   for (const sd of L.shards) { if (sd.got) continue; const sx = sd.x, sy = baseAt(sx) + sd.dy; if (Math.abs(sx - P.x) < 38 && Math.abs(sy - (P.y - 24)) < 50) { sd.got = true; L.got++; L.score += 100; const st = [0, 4, 7][Math.min(2, L.got - 1)]; tone(1318 * Math.pow(2, st / 12), 0.09, 'triangle', 0.07); tone(1760 * Math.pow(2, st / 12), 0.14, 'triangle', 0.06, 0, AU.ac && AU.ac.currentTime + 0.05); burst(sx, sy, 14, '#7fe3ff'); if (L.got === L.shards.length) { popup(sx, sy - 40, 'All ' + L.shards.length + ' shards!', '#7fe3ff'); [1047, 1319, 1568, 2093].forEach((q, i) => tone(q, 0.2, 'triangle', 0.05, 0, AU.ac && AU.ac.currentTime + 0.12 + i * 0.07)); } } /* each shard rings higher than the last */ }
   // checkpoints and finish
   for (const c of L.cps) if (P.x > c && c > L.cp) { L.cp = c; popup(c, baseAt(c) - 90, 'Checkpoint', '#7fe3ff'); sfx.cp(); }
-  if (P.x > L.finish && !demo) finishStage();
+  if (P.x > L.finish && !demo) { if (L.free) nextFree(); else finishStage(); }
   if (P.ground && P.s > 300) { if (Math.random() < 0.25 + (k.d ? 0.3 : 0)) spray(P.x - 18, P.y, L.Z.top); }
 }
 const STOMP = new Set(['log', 'rock', 'stump', 'crate', 'sled', 'mammoth', 'drone', 'star', 'snowball']); /* safe to land on; spikes, crystals, lava rocks, geysers and wildlife still hurt */
@@ -1254,14 +1262,14 @@ const mf = n => 440 * Math.pow(2, (n - 69) / 12);
 function noiseAt(t, d, vol, hp) { if (!AU.ac) return; const n = Math.floor(AU.ac.sampleRate * d), buf = AU.ac.createBuffer(1, n, AU.ac.sampleRate), x = buf.getChannelData(0); for (let i = 0; i < n; i++) x[i] = (Math.random() * 2 - 1) * (1 - i / n); const src = AU.ac.createBufferSource(), f = AU.ac.createBiquadFilter(), gn = AU.ac.createGain(); src.buffer = buf; f.type = 'highpass'; f.frequency.value = hp; gn.gain.value = vol; src.connect(f); f.connect(gn); gn.connect(AU.bus || AU.fx); src.start(t); }
 function music() {
   if (!AU.ac || AU.muted || !L || !settings.music) return;
-  const kind = L.S && L.S.kind, chase = state === 'play' && (kind === 'chase' || kind === 'escape'), S = SONGS[L.Z.key], spb = 60 / (S.bpm * (chase ? 1.15 : 1)) / 2;
+  const kind = L.S && L.S.kind, chase = state === 'play' && (kind === 'chase' || kind === 'escape'), S = SONGS[L.Z.key], spb = 60 / (S.bpm * (chase ? 1.15 : L.free ? 0.85 : 1)) / 2;
   AU.next = Math.max(AU.next, AU.ac.currentTime + 0.05); /* skip notes missed while muted or hidden instead of playing them all at once */
   AU.bus = AU.mu; /* notes scheduled here go through the music volume */
   while (AU.next < AU.ac.currentTime + 0.2) {
     const st = AU.step++, bar = Math.floor(st / 8) % 4, root = S.ch[bar], t = AU.next;
     if (st % 2 === 0) tone(mf(root - 12), spb * 1.6, 'triangle', 0.07, 0, t);
     if (state === 'play' || state === 'title' || state === 'hub' || state === 'settings') { const r = rng(st * 7 + bar)(); if (r < 0.6) tone(mf(root + 12 + S.sc[Math.floor(r * 10) % S.sc.length]), spb * 0.9, 'square', 0.025, 0, t); }
-    if (state === 'play') { /* drums: a driving kick and snare in chases, light hi-hats on regular runs */
+    if (state === 'play' && !L.free) { /* drums: a driving kick and snare in chases, light hi-hats on regular runs */
       if (chase) { if (st % 4 === 0) tone(60, 0.14, 'sine', 0.14, 38, t); if (st % 8 === 4) noiseAt(t, 0.12, 0.08, 1200); if (st % 2 === 1) noiseAt(t, 0.03, 0.03, 7000); }
       else if (st % 2 === 1) noiseAt(t, 0.025, 0.02, 7500);
     }
@@ -1349,7 +1357,7 @@ function cloudPush() {
     if (remote && remote.save && (remote.save.savedAt || 0) > (save.savedAt || 0)) {
       save = Object.assign(freshSave(), remote.save); if (remote.runStats) runStats = remote.runStats;
       store.set('hourstone_save', save); store.set('hourstone_run', runStats);
-      if (state === 'title') $('bCont').disabled = !save.told.welcome; else if (state === 'hub') hubStats();
+      if (state === 'title') $('bCont').disabled = $('bFree').disabled = !save.told.welcome; else if (state === 'hub') hubStats();
     } else if (save.savedAt) cloudPush();
     cloud.on = true; cloudNote();
   } catch (e) { /* no account storage here: keep the browser save */ }
@@ -1359,7 +1367,7 @@ const stageOpen = (ci, si) => tapeOpen(ci) && (si === 0 || !!save.best[ci + '-' 
 function startTitle() {
   state = 'title'; buildLevel(0, 2); demo = true; P.hearts = 99; respawn(true); cam.x = P.x - 600; cam.y = P.y - 410; /* the title runs a chase, so the yeti is on screen from the start */
   ['hud', 'touch', 'dlg', 'lbTop', 'results', 'fail', 'pause', 'ending', 'chapterCard'].forEach(i => show(i, false)); hideHub(); show('title', true);
-  $('bCont').disabled = !save.told.welcome;
+  $('bCont').disabled = $('bFree').disabled = !save.told.welcome;
 }
 function startChapter(ci) {
   show('title', false); hideHub(); demo = false;
@@ -1372,13 +1380,30 @@ function startStage(ci, si, skipBefore) {
   const go = () => {
     ['title', 'fail', 'results', 'pause', 'chapterCard', 'ending'].forEach(i => show(i, false)); hideHub();
     demo = false; buildLevel(ci, si); P.maxH = settings.battery; P.hearts = P.maxH; respawn(true); camSnap(); state = 'play'; L.rec = []; L.gT = 0; L.ghost = store.get('hourstone_ghost_' + ci + '-' + si, null); $('ghostN').textContent = '';
-    show('hud', true); show('touch', isTouch); show('chase', !!L.yeti); $('tJ').textContent = 'Jump';
+    show('hud', true); $('hud').classList.remove('free'); show('touch', isTouch); show('chase', !!L.yeti); $('tJ').textContent = 'Jump';
     $('hudEra').textContent = 'Tape ' + (ci + 1) + ', ' + CH[ci].era; $('hudStage').textContent = st.name; $('chaseLbl').textContent = L.lava ? 'LAVA' : 'YETI'; hudT = 1;
   };
   if (!skipBefore && st.before && !save.told[bk]) { save.told[bk] = 1; persist(); hideHub(); buildLevel(ci, si); respawn(true); camSnap(); dialog(st.before, go); } else go();
 }
+/* ================= free ride ================= */
+let freeN = 0;
+function tapeCut(a, b, then) { /* fade to black with a caption, swap the world, then fade back in */
+  const c = $('cut'); $('cutA').textContent = a; $('cutB').textContent = b; c.classList.add('on'); state = 'card';
+  setTimeout(() => { then(); state = 'card'; setTimeout(() => { if (state === 'card') state = 'play'; c.classList.remove('on'); }, 900); }, 450);
+}
+function startFree(ci, keep) {
+  const s0 = P.s; ['title', 'fail', 'results', 'pause', 'chapterCard', 'ending'].forEach(i => show(i, false)); hideHub();
+  demo = false; buildLevel(ci, freeN % 3, true); P.maxH = 3; P.hearts = 99; respawn(true); if (keep) { P.s = Math.max(P.s, s0); P.vx = P.s; } camSnap(); state = 'play'; L.rec = null; L.ghost = null; $('ghostN').textContent = '';
+  show('hud', true); $('hud').classList.add('free'); show('touch', isTouch); show('chase', false); $('tJ').textContent = 'Jump';
+  $('hudEra').textContent = 'Free ride, ' + CH[ci].era; $('hudStage').textContent = CH[ci].title; hudT = 1;
+}
+function enterFree(ci) { audioInit(); freeN = 0; show('hubPanel', false); show('title', false); tapeCut('Free ride', CH[ci].title, () => startFree(ci)); }
+function nextFree() { /* on to the next era you have opened, at a new time of day */
+  const eras = CH.map((C, i) => i).filter(tapeOpen), nx = eras[(eras.indexOf(L.ci) + 1) % eras.length]; freeN++;
+  tapeCut(['Morning', 'Evening', 'Night'][freeN % 3], CH[nx].title, () => startFree(nx, true));
+}
 function finishStage() {
-  if (state !== 'play') return; state = 'results'; sfx.clear();
+  if (state !== 'play') return; if (L.free) { nextFree(); return; } state = 'results'; sfx.clear();
   const tot = L.shards.length, ratio = tot ? L.got / tot : 1;
   const rank = ratio >= 0.85 && L.crashes === 0 ? 'S' : ratio >= 0.65 && L.crashes <= 1 ? 'A' : ratio >= 0.4 ? 'B' : 'C';
   runStats.time += L.time; runStats.shards += L.got; runStats.crashes += L.crashes;
@@ -1636,8 +1661,8 @@ function openTape(ci) {
     const ok = stageOpen(ci, si), b = save.best[ci + '-' + si], par = parOf(S), m = b ? b.medal || 0 : 0;
     return `<button class="srow" data-s="${si}" ${ok ? '' : 'disabled'}><span class="sn">${si + 1}</span><span><b>${S.name}</b><small>${ok ? 'Gold under ' + fmt(par[0]) : 'Clear the stage before this one'}</small></span><span class="mdl m${m}">${b ? MEDAL[m] : 'Not cleared'}<small>${b && b.time ? fmtT(b.time) : ''}</small></span></button>`;
   }).join('');
-  panel(`<div class="top"><h2>${C.title}</h2><span class="bank">${save.bank}</span></div><p>${C.era}. Faster times earn medals and bonus shards.</p><div>${rows}${ci === CH.length - 1 && save.best[ci + '-2'] ? `<button class="srow" id="finRow"><span class="sn">F</span><span><b>The last frame</b><small>Choose how the story ends</small></span><span class="mdl">${save.endings.length} of ${ENDORDER.length} endings</span></button>` : ''}</div><div class="row"><button class="btn" id="hpClose">Back to camp</button></div>`);
-  $('hpBox').querySelectorAll('.srow[data-s]').forEach(b => b.onclick = () => launch(ci, +b.dataset.s)); if ($('finRow')) $('finRow').onclick = openFinale;
+  panel(`<div class="top"><h2>${C.title}</h2><span class="bank">${save.bank}</span></div><p>${C.era}. Faster times earn medals and bonus shards.</p><div>${rows}${ci === CH.length - 1 && save.best[ci + '-2'] ? `<button class="srow" id="finRow"><span class="sn">F</span><span><b>The last frame</b><small>Choose how the story ends</small></span><span class="mdl">${save.endings.length} of ${ENDORDER.length} endings</span></button>` : ''}<button class="srow" id="freeRow"><span class="sn">&#8734;</span><span><b>Free ride</b><small>No clock, no battery, no yeti. Rolls on into every era you've opened.</small></span><span class="mdl plain">Endless</span></button></div><div class="row"><button class="btn" id="hpClose">Back to camp</button></div>`);
+  $('hpBox').querySelectorAll('.srow[data-s]').forEach(b => b.onclick = () => launch(ci, +b.dataset.s)); $('freeRow').onclick = () => enterFree(ci); if ($('finRow')) $('finRow').onclick = openFinale;
 }
 function launch(ci, si) {
   audioInit(); show('hubPanel', false);
@@ -1736,7 +1761,7 @@ addEventListener('keydown', e => {
   if (state === 'hub' && e.code === 'KeyI') openAlbum();
   if (state === 'hub' && ['ArrowUp', 'KeyW', 'Enter', 'KeyE', 'Space'].includes(e.code)) hubAct();
   else if (state === 'panel' && e.code === 'Escape') closePanel();
-  if (state === 'play' && e.code === 'KeyR') { startStage(L.ci, L.si, true); return; } /* quick restart */
+  if (state === 'play' && e.code === 'KeyR') { if (L.free) startFree(L.ci); else startStage(L.ci, L.si, true); return; } /* quick restart */
   if (state === 'play') { if (['Space', 'ArrowUp', 'KeyW', 'KeyZ'].includes(e.code)) P.jumpBuf = 0.14; if (e.code === 'KeyP' || e.code === 'Escape') pause(true); }
   else if (state === 'paused' && (e.code === 'KeyP' || e.code === 'Escape')) pause(false);
   if (e.code === 'KeyM') setMute(!AU.muted);
@@ -1753,13 +1778,13 @@ $('tJ').addEventListener('pointerdown', e => { e.preventDefault(); audioInit(); 
 document.body.classList.toggle('touch', isTouch);
 function pause(on) { if (on && state === 'play') { state = 'paused'; show('pause', true); $('pResume').focus(); } else if (!on && state === 'paused') { state = 'play'; show('pause', false); } }
 $('bPause').onclick = () => pause(true); $('pResume').onclick = () => pause(false); $('pSet').onclick = () => openSettings(); $('bSet').onclick = () => openSettings(); $('bSet2').onclick = () => { if (state === 'hub') openSettings(); };
-$('pRestart').onclick = () => { show('pause', false); startStage(L.ci, L.si, true); };
+$('pRestart').onclick = () => { show('pause', false); if (L.free) startFree(L.ci); else startStage(L.ci, L.si, true); };
 $('pQuit').onclick = () => startHub(L.ci >= 0 ? L.ci : undefined);
 $('bMute2').onclick = () => { audioInit(); setMute(!AU.muted); }; $('bHubMenu').onclick = () => startTitle(); $('bAlbum').onclick = () => { if (state === 'hub') openAlbum(); };
 $('bMute').onclick = () => { audioInit(); setMute(!AU.muted); };
 $('bPlay').onclick = () => { audioInit(); save = freshSave(); runStats = { time: 0, shards: 0, crashes: 0 }; save.told.welcome = 1; persist(); startHub(); hubDialog(WELCOME); };
 { let taps = 0, tt = 0; document.querySelector('#title h1').addEventListener('click', () => { const n = performance.now(); taps = n - tt < 600 ? taps + 1 : 1; tt = n; if (taps >= 5) { taps = 0; devOpen(); } }); } /* five quick taps on the title opens developer mode */
-$('bCont').onclick = () => { audioInit(); startHub(); };
+$('bCont').onclick = () => { audioInit(); startHub(); }; $('bFree').onclick = () => enterFree(0);
 $('resNext').onclick = () => nextAfterResults();
 $('resRetry').onclick = () => { show('results', false); startStage(L.ci, L.si, true); };
 $('resHub').onclick = () => startHub(L.ci);
@@ -1802,6 +1827,6 @@ function frame(now) {
 }
 startTitle(); show('devInfo', dev.info);
 requestAnimationFrame(frame);
-window.__hs = { get P() { return P; }, get L() { return L; }, get state() { return state; }, startStage, finishStage, failStage, showEnding, startChapter, startTitle, dialog, startHub, startReel, endReel, openAlbum, openFinale, rollFind, ITEMS, END, albumCount, openTape, openShop, hubDialog, get save() { return save; }, parOf, medalOf, CONES, HUBX };
+window.__hs = { get P() { return P; }, get L() { return L; }, get state() { return state; }, startStage, finishStage, failStage, showEnding, startChapter, startTitle, dialog, startHub, startReel, endReel, openAlbum, openFinale, rollFind, ITEMS, END, albumCount, openTape, openShop, hubDialog, get save() { return save; }, parOf, medalOf, CONES, HUBX, enterFree, startFree, nextFree, get settings() { return settings; } };
 })();
 </script>
