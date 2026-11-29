@@ -1990,7 +1990,7 @@ function frame(now) {
   if (state === 'dialog') typeTick(dt);
   stepFx(dt);
   const sc = cvs.height / 540, VW = cvs.width / sc;
-  const hb = L && L.hub, cv = L && L.Z.ceiling, tx = hb ? clamp(P.x - VW * 0.5, 0, Math.max(0, HUB_W - VW)) : P.x - VW * (state === 'title' ? 0.6 : 0.3); /* on the title, Arlo rides in the clear half of the screen */
+  const hb = L && L.hub, cv = L && L.Z.ceiling, tx = hb ? clamp(P.x - VW * 0.5, 0, Math.max(0, HUB_W - VW)) : P.x - VW * (state === 'title' ? 0.6 : 0.3 - 0.07 * clamp((P.s - 600) / 450, 0, 1)); /* the faster you go, the more slope ahead you see */ /* on the title, Arlo rides in the clear half of the screen */
   let ty = P.y - 540 * (hb ? 0.62 : state === 'title' ? 0.76 : 0.52);
   if (!hb && L) { const ahead = baseAt(clamp(P.x + Math.max(0, P.vx) * 0.45, 0, (L.n - 1) * STEP)), gyHere = baseAt(P.x); ty = Math.min(Math.max(ty, Math.max(ahead, gyHere) - 540 * 0.74), P.y - 540 * 0.14); } /* the snow under and ahead of you never sits lower than three quarters down the screen, unless you're so high that Arlo would leave the top */
   cam.x = lerp(cam.x, tx, 1 - Math.exp(-8 * dt)); { const sy = P.y - cam.y, fast = sy < 540 * 0.2 || sy > 540 * 0.8; cam.y = lerp(cam.y, ty, 1 - Math.exp(-(sy < 540 * 0.1 ? 40 : fast ? 18 : cv ? 9 : 6) * dt)); if (P.y - cam.y < 540 * 0.22) cam.y = P.y - 540 * 0.22; /* Arlo's head never leaves the top of the screen */ } /* catch up quickly when Arlo nears the top or bottom edge */
