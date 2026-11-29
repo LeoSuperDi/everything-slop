@@ -1471,7 +1471,7 @@ function startStage(ci, si, skipBefore) {
 let freeN = 0;
 function tapeCut(a, b, then) { /* fade to black with a caption, swap the world, then fade back in */
   const c = $('cut'); $('cutA').textContent = a; $('cutB').textContent = b; c.classList.add('on'); state = 'card';
-  setTimeout(() => { then(); state = 'card'; setTimeout(() => { if (state === 'card') state = 'play'; c.classList.remove('on'); }, 900); }, 450);
+  setTimeout(() => { then(); if (state !== 'play') { c.classList.remove('on'); return; } state = 'card'; setTimeout(() => { if (state === 'card') state = 'play'; c.classList.remove('on'); }, 900); }, 450); /* a story scene that opens instead just fades in */
 }
 function startFree(ci, keep) {
   const s0 = P.s; ['title', 'fail', 'results', 'pause', 'chapterCard', 'ending'].forEach(i => show(i, false)); hideHub();
@@ -1507,8 +1507,8 @@ function finishStage() {
 function nextAfterResults() {
   show('results', false);
   const ci = L.ci, si = L.si;
-  if (si + 1 < CH[ci].stages.length) { startStage(ci, si + 1); return; }
-  const done = () => { startHub(ci); if (ci + 1 >= CH.length && !save.told.end) openFinale(); };
+  if (si + 1 < CH[ci].stages.length) { tapeCut('Tape ' + (ci + 1) + ', stage ' + (si + 2), CH[ci].stages[si + 1].name, () => startStage(ci, si + 1)); return; }
+  const done = () => { const fin = ci + 1 >= CH.length && !save.told.end; startHub(ci, fin); if (fin) openFinale(); }; /* the finale gets the stage to itself */
   if (!save.told['o' + ci]) { save.told['o' + ci] = 1; persist(); dialog(CH[ci].outro, done); } else done();
 }
 
@@ -1724,13 +1724,26 @@ function hubStats() {
   const nx = CH.findIndex((C, i) => tapeOpen(i) && !save.best[i + '-2']);
   $('hhHint').textContent = nx >= 0 ? 'Next tape: ' + CH[nx].title + '.' : 'Every tape cleared. Go after gold times, pinecones and the sketchbook.';
 }
-function startHub(from) {
+function startHub(from, quiet) {
   ['title', 'fail', 'results', 'pause', 'chapterCard', 'ending', 'dlg', 'lbTop', 'hud', 'hubPanel', 'hubPrompt'].forEach(i => show(i, false));
   buildHub(); demo = false; state = 'hub'; P.hearts = 3; P.crash = 0; P.inv = 0; P.hv = 0; P.face = 1; P.walkT = 0; P.rot = 0; P.trick = 0; P.t = P.t || 0;
   P.x = from == null ? 200 : HUBX.door(from); P.y = baseAt(P.x); cam.x = Math.max(0, P.x - 400); cam.y = P.y - 540 * 0.62; L.near = null; L.nearTxt = '';
-  show('hubHud', true); show('touch', isTouch); $('tJ').textContent = 'Enter'; hubStats(); welcomeCheck();
+  show('hubHud', true); show('touch', isTouch); $('tJ').textContent = 'Enter'; hubStats(); if (!quiet) welcomeCheck();
 }
-function welcomeCheck() { if (!save.told.welcome && state === 'hub') { save.told.welcome = 1; persist(); hubDialog(WELCOME); } }
+const MILESTONES = [ /* Juni radios in about these, once each, the next time you're back at Basecamp */
+  ['m_quad', () => save.tricks['Quadruple front flip'] || save.tricks['Quadruple back flip'], [[J, "A quadruple flip? I watched the clip four times. So did all 41 of your subscribers."], [A, "42 now. Mom made an account."]]],
+  ['m_mythic', () => Object.keys(save.album).some(i => ITEMS[i] && ITEMS[i].r === 4), [[J, "You drew something mythic? I'm officially jealous. Hold it up to the radio."], [A, "Juni, it's a radio."]]],
+  ['m_gold', () => Object.values(save.best).some(b => b && b.medal === 3), [[J, "Was that a gold time? I'm writing it on the fridge."], [A, "Our fridge or the radio tent fridge?"], [J, "Both."]]],
+  ['m_page', () => CH.some((C, z) => pageDone(z)), [[J, "A full page in the sketchbook! Dawa says he's sewing you something. He won't tell me what."]]],
+  ['m_legend', () => Object.keys(save.album).some(i => ITEMS[i] && ITEMS[i].r === 3), [[J, "A legendary find! The bigger the flip, the luckier you get, right?"], [A, "That's the theory. My knees have opinions."]]],
+  ['m_cones12', () => save.cones.length >= 12, [[J, "Twelve pinecones! Go and see Dawa before he changes his mind about that parka."]]],
+  ['m_cones6', () => save.cones.length >= 6, [[J, "Six pinecones. Halfway to the fur parka. Dawa's already measuring you."]]]
+];
+function welcomeCheck() {
+  if (state !== 'hub') return;
+  if (!save.told.welcome) { save.told.welcome = 1; persist(); hubDialog(WELCOME); return; }
+  const m = MILESTONES.find(([id, when]) => !save.told[id] && when()); if (m) { save.told[m[0]] = 1; persist(); hubDialog(m[2]); }
+}
 function backToHub() { state = 'hub'; show('hubHud', true); show('touch', isTouch); hubStats(); }
 function hubDialog(lines, cb) { show('hubHud', false); show('hubPrompt', false); show('touch', false); dialog(lines, () => { if (cb) cb(); else backToHub(); }); }
 function hubTargets() {
