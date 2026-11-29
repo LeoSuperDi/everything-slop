@@ -386,7 +386,7 @@ body.need-rot #rotate { display: flex; }
   <p class="tag">Arlo Finch needs one photo of the yeti. He's about to chase it through 66 million years.</p>
   <div class="menu"><button class="mi go" id="bPlay">New game</button><button class="mi" id="bCont">Continue</button><button class="mi" id="bFree">Free ride</button><button class="mi" id="bSet">Settings</button></div>
   <p class="savenote" id="saveNote">Progress saves in this browser.</p>
-  <p class="keys"><kbd>Space</kbd> jump &nbsp; <kbd>←</kbd> brake <kbd>→</kbd> push, or flip in the air &nbsp; <kbd>↓</kbd> tuck, or grab in the air &nbsp; <kbd>Shift</kbd> boost &nbsp; <kbd>P</kbd> pause</p>
+  <p class="keys"><kbd>Space</kbd> jump &nbsp; <kbd>←</kbd> brake <kbd>→</kbd> push, or flip in the air &nbsp; <kbd>↓</kbd> tuck, or grab in the air &nbsp; <kbd>Shift</kbd> boost &nbsp; <kbd>P</kbd> pause &nbsp; A controller works too.</p>
 </div></div>
 
 <div id="hubHud" class="hidden">
@@ -1883,6 +1883,30 @@ function settingsKey(e) { /* up and down move between rows, left and right chang
   if (['ArrowLeft', 'ArrowRight', 'KeyA', 'KeyD'].includes(e.code) && cur) { setChange(+cur.dataset.i, e.code === 'ArrowLeft' || e.code === 'KeyA' ? -1 : 1); const b = cur.querySelector(e.code === 'ArrowLeft' || e.code === 'KeyA' ? '.sa.l' : '.sa.r'); (b.disabled ? cur.querySelector('.sa:not(:disabled)') : b).focus(); }
 }
 
+/* ================= menu focus ================= */
+const MENU_BOX = { title: 'title', paused: 'pause', results: 'results', fail: 'fail', panel: 'hubPanel', ending: 'ending', ask: 'ask' };
+function navFocus(code) { /* arrow keys or a d-pad move between the buttons of whatever menu is open */
+  const box = MENU_BOX[state], d = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 }[code]; if (!box || !d) return false;
+  const els = [...$(box).querySelectorAll('button:not([disabled]), .note.can')].filter(el => el.offsetParent !== null && !el.closest('.hidden')); if (!els.length) return false;
+  const peek = $(box).querySelector('.peek'); if (peek) { $('peekBack').focus(); return true; }
+  const i = els.indexOf(document.activeElement); els[i < 0 ? 0 : (i + d + els.length) % els.length].focus(); return true;
+}
+
+/* ================= controller ================= */
+const PADMAP = [[0, 'Space'], [1, 'Escape'], [3, 'KeyI'], [2, 'ShiftLeft'], [5, 'ShiftLeft'], [7, 'ShiftLeft'], [9, 'KeyP'], [12, 'ArrowUp'], [13, 'ArrowDown'], [14, 'ArrowLeft'], [15, 'ArrowRight']];
+const padWas = {}; let padOn = false;
+addEventListener('gamepadconnected', () => { padOn = true; });
+function padTick() { /* a standard controller becomes key presses, so every screen already understands it */
+  if (!padOn || !navigator.getGamepads) return; const gp = [...navigator.getGamepads()].find(g => g && g.connected); if (!gp) return;
+  const now = {}; for (const [b, code] of PADMAP) if (gp.buttons[b] && gp.buttons[b].pressed) now[code] = true;
+  const ax = gp.axes[0] || 0, ay = gp.axes[1] || 0; if (ax < -0.5) now.ArrowLeft = true; if (ax > 0.5) now.ArrowRight = true; if (ay > 0.6) now.ArrowDown = true; if (ay < -0.6) now.ArrowUp = true;
+  for (const code of new Set([...Object.keys(now), ...Object.keys(padWas)])) {
+    if (now[code] && !padWas[code]) dispatchEvent(new KeyboardEvent('keydown', { code, key: code }));
+    else if (!now[code] && padWas[code]) dispatchEvent(new KeyboardEvent('keyup', { code, key: code }));
+  }
+  for (const k in padWas) delete padWas[k]; Object.assign(padWas, now);
+}
+
 /* ================= input ================= */
 const keys = {}, touch = { l: false, r: false, d: false, b: false };
 addEventListener('keydown', e => {
@@ -1890,7 +1914,8 @@ addEventListener('keydown', e => {
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
   keys[e.code] = true;
   if (state === 'settings') { settingsKey(e); return; }
-  if (state === 'ask') { if (e.code === 'Escape') askClose(false); else if (e.code === 'Space' && document.activeElement && document.activeElement.tagName === 'BUTTON') document.activeElement.click(); return; }
+  if (state === 'ask') { if (e.code === 'Escape') askClose(false); else if (e.code === 'Space' && document.activeElement && document.activeElement.tagName === 'BUTTON') document.activeElement.click(); else navFocus(e.code); return; }
+  if (MENU_BOX[state]) { if (navFocus(e.code)) return; const a = document.activeElement; if (e.code === 'Space' && !e.repeat && performance.now() - stateAt > 450 && a && (a.tagName === 'BUTTON' || a.classList.contains('note')) && $(MENU_BOX[state]).contains(a)) { a.click(); return; } } /* a jump held over the finish line doesn't skip the results */
   if (e.repeat) return;
   if (state === 'dialog' && ['Space', 'Enter', 'KeyZ', 'ArrowRight'].includes(e.code)) { advance(); return; }
   if (state === 'reel' && ['Space', 'Enter', 'ArrowUp', 'KeyW', 'KeyZ'].includes(e.code)) { reelTap(); return; }
@@ -1948,10 +1973,10 @@ function rotCheck() { /* a phone held upright shows too thin a slice of the slop
 }
 function resize() { const dpr = Math.min(window.devicePixelRatio || 1, dprCap); cvs.width = Math.round(innerWidth * dpr); cvs.height = Math.round(innerHeight * dpr); }
 addEventListener('resize', resize); resize();
-let last = performance.now(), acc = 0, hudT = 0;
+let last = performance.now(), acc = 0, hudT = 0, stateWas = '', stateAt = 0;
 function frame(now) {
   requestAnimationFrame(frame);
-  perfWatch(now - last); let dt = Math.min(0.05, (now - last) / 1000); last = now; lastDt = dt; devTick(); rotCheck();
+  perfWatch(now - last); let dt = Math.min(0.05, (now - last) / 1000); last = now; lastDt = dt; devTick(); rotCheck(); padTick(); if (state !== stateWas) { stateWas = state; stateAt = now; }
   music(); skiTick();
   if (state === 'play' || state === 'title') {
     if (hitStop > 0) { hitStop -= dt; } else acc += dt * GAME_SPEED * dev.speed * settings.speed; let n = 0; /* hit-stop freezes the world for a few frames */ /* the whole game runs a bit slower than real time */
