@@ -335,6 +335,13 @@ body.still #game { transition: filter .3s; }
 #comboN { position: absolute; right: calc(var(--gx) + 14px); top: calc(var(--gy) + 126px); font: 26px/1 var(--osd); color: var(--glow); text-shadow: 0 1px 8px rgba(0, 0, 0, .5); pointer-events: none; }
 @media (max-width: 700px) { #comboN { top: calc(var(--gy) + 104px); } }
 /* trick callout in the middle of the screen, and first-time hints */
+#rotate { display: none; z-index: 60; background: var(--ink); text-align: center; }
+body.need-rot #rotate { display: flex; }
+#rotate p { margin: 22px 0 6px; font: 800 34px/1.1 var(--display); }
+#rotate small { color: var(--dim); font-size: 16px; }
+#rotate .ph { display: block; width: 46px; height: 78px; margin: 0 auto; border: 3px solid var(--paper); border-radius: 9px; animation: turn 2.4s ease-in-out infinite; }
+@keyframes turn { 0%, 25% { transform: rotate(0); } 55%, 100% { transform: rotate(-90deg); } }
+@media (prefers-reduced-motion: reduce) { #rotate .ph { animation: none; transform: rotate(-90deg); } }
 #cut { position: fixed; inset: 0; display: grid; place-items: center; padding: 20px; background: var(--ink); opacity: 0; pointer-events: none; transition: opacity .4s; text-align: center; }
 #cut.on { opacity: 1; }
 #cut small { display: block; margin-bottom: 12px; font: 26px/1 var(--osd); color: var(--dim); }
@@ -397,6 +404,7 @@ body.still #game { transition: filter .3s; }
 
 <div id="chapterCard" class="ov hidden"><div id="ccNum">TAPE 1</div><div id="ccEra">Today</div><div id="ccTitle">The North Woods</div></div>
 
+<div id="rotate" class="ov" aria-live="polite"><div><i class="ph"></i><p>Turn your phone sideways to ski.</p><small>The run is paused until you do.</small></div></div>
 <div id="flash"></div>
 <div id="cut" aria-live="polite"><div><small id="cutA"></small><b id="cutB"></b></div></div>
 <div id="reel" class="hidden" aria-live="polite"><div class="stl">Still</div><div class="wrap" id="reelWrap"><div class="burst" id="reelBurst"></div><div class="win"><div class="track" id="reelTrack"></div><div class="fade"></div><div class="mark"></div></div></div><div class="res" id="reelRes"></div></div>
@@ -1911,12 +1919,17 @@ function perfWatch(ms) { /* if play stays under about 40 frames a second, draw a
   if (perfWas) { const helped = avg < perfWas * 0.85; perfWas = 0; if (!helped) { dprCap = dprCap < 1.5 ? 1.5 : 2; resize(); perfLock = true; return; } } /* no faster (a 30 fps power-saving cap, say): put it back and stop trying */
   if (avg > 24 && dprCap > 1) { perfWas = avg; dprCap = dprCap > 1.5 ? 1.5 : 1; resize(); }
 }
+let needRot = false;
+function rotCheck() { /* a phone held upright shows too thin a slice of the slope to ski: pause and ask for landscape */
+  const r = isTouch && innerHeight > innerWidth * 1.05 && ['play', 'slow', 'reel', 'reelOut', 'paused', 'card'].includes(state) && !(L && L.hub);
+  if (r !== needRot) { needRot = r; document.body.classList.toggle('need-rot', r); } if (r && state === 'play') pause(true);
+}
 function resize() { const dpr = Math.min(window.devicePixelRatio || 1, dprCap); cvs.width = Math.round(innerWidth * dpr); cvs.height = Math.round(innerHeight * dpr); }
 addEventListener('resize', resize); resize();
 let last = performance.now(), acc = 0, hudT = 0;
 function frame(now) {
   requestAnimationFrame(frame);
-  perfWatch(now - last); let dt = Math.min(0.05, (now - last) / 1000); last = now; lastDt = dt; devTick();
+  perfWatch(now - last); let dt = Math.min(0.05, (now - last) / 1000); last = now; lastDt = dt; devTick(); rotCheck();
   music(); skiTick();
   if (state === 'play' || state === 'title') {
     if (hitStop > 0) { hitStop -= dt; } else acc += dt * GAME_SPEED * dev.speed * settings.speed; let n = 0; /* hit-stop freezes the world for a few frames */ /* the whole game runs a bit slower than real time */
