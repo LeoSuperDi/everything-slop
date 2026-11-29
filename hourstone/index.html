@@ -625,11 +625,17 @@ function respawn(full) {
 function crash(why) {
   if (dev.god && !demo && state === 'play') { if (why === 'fall') { respawn(false); } return; } /* developer mode: can't crash */
   if (P.crash > 0 || (P.inv > 0 && why !== 'fall') || demo) { if (demo && why === 'fall') respawn(true); return; }
-  L.whys = (L.whys || []).concat(why); buzz([50, 40, 70]); L.combo = 0; L.comboT = 0; P.crash = 1.1; P.hearts--; L.crashes++; P.spin = (Math.random() < 0.5 ? -1 : 1) * 9;
+  L.whys = (L.whys || []).concat(why); L.apex = null; buzz([50, 40, 70]); L.combo = 0; L.comboT = 0; P.crash = 1.1; P.hearts--; L.crashes++; P.spin = (Math.random() < 0.5 ? -1 : 1) * 9;
   shake = 1; hitStop = 0.09; burst(P.x, P.y - 16, 34, '#ffffff'); sfx.crash();
 }
 function jump() { P.fromJump = true; P.jumpT = P.t; P.sq = -0.22; P.sqv = 0; P.ground = false; P.vy = P.vy - JUMPV; P.coyote = 0; P.jumpBuf = 0; P.trick = 0; P.grabT = 0; sfx.jump(); burst(P.x, P.y, 8, L.Z.top); }
 /* tricks: one place that names, scores and rewards them. Repeating a trick halves it, chaining tricks builds a combo, and every trick fills the boost meter */
+function snapFrame(onArlo) { /* a copy of the screen; onArlo crops in around him so he fills the print */
+  const t = document.createElement('canvas'); t.width = 640; t.height = Math.round(640 * cvs.height / cvs.width); const k = t.getContext('2d');
+  if (!onArlo) { k.drawImage(cvs, 0, 0, t.width, t.height); return t; }
+  const sc = cvs.height / 540, cw = cvs.width * 0.5, ch = cvs.height * 0.5, ax = (P.x - cam.x) * sc, ay = (P.y - 40 - cam.y) * sc;
+  const sx = clamp(ax - cw * 0.5, 0, cvs.width - cw), sy = clamp(ay - ch * 0.5, 0, cvs.height - ch); k.drawImage(cvs, sx, sy, cw, ch, 0, 0, t.width, t.height); return t;
+}
 function airTricks() {
   const flips = Math.min(4, Math.floor((Math.abs(P.trick) + 1.7) / TAU)) /* a flip counts from about 4.9 of its 6.3 radians */, grab = P.grabT > 0.25;
   if (flips || grab) {
@@ -638,7 +644,9 @@ function airTricks() {
     const clean = flips > 0 && P.clean; if (clean) { P.s = Math.min(MAXB, P.s + 60); burst(P.x, P.y - 10, 12, '#8fe6ff'); }
     const fresh = [flips && learnTrick((['', '', 'Double ', 'Triple ', 'Quadruple '][flips] + (P.trick > 0 ? 'front flip' : 'back flip')).replace(/^./, c => c.toUpperCase())), gn && learnTrick(gn), clean && learnTrick('Clean landing')].filter(Boolean);
     if (fresh.length) toast('New in your trick list: ' + fresh.join(' and ').toLowerCase());
-    registerTrick(name, Math.round(flips * 500 * (1 + 0.35 * (flips - 1))) + (grab ? Math.round(P.grabT * 300) + (P.grabT >= 1.0 ? 200 : 0) : 0), { flips, grab, clean });
+    const base = Math.round(flips * 500 * (1 + 0.35 * (flips - 1))) + (grab ? Math.round(P.grabT * 300) + (P.grabT >= 1.0 ? 200 : 0) : 0);
+    registerTrick(name, base, { flips, grab, clean });
+    if (flips && L.apex && (!L.shot || base > L.shot.pts)) L.shot = { c: L.apex.c, n: name, t: L.apex.t, pts: base }; L.apex = null; /* the best trick of the run becomes the frame grab */
     if (flips >= 2 && L.yeti && !L.yeti.friendly && L.yeti.x - P.x > 0 && L.yeti.x - P.x < 900) L.yeti.impT = 1.3; /* the yeti looks back and waves: he saw that */
     if (flips >= 4) { popup(P.x, P.y - 150, 'Huge!', '#ff7ad9'); shake = 0.5; [523, 784, 1047, 1568].forEach((q, i) => tone(q, 0.2, 'triangle', 0.05, 0, AU.ac && AU.ac.currentTime + i * 0.06)); }
     P.s = Math.min(MAXB, P.s + 90 * flips + (grab ? 40 : 0)); sfx.trick();
@@ -740,6 +748,7 @@ function stepPlayer(dt) {
     if (P.fromJump && !held && P.vy < -180 && P.t - P.jumpT > 0.1) { P.vy *= 0.72; P.fromJump = false; } /* let go early for a short hop */
     let gm = k.r !== k.l && !Z.ceiling ? 0.7 : 1; if (held && Math.abs(P.vy) < 140) gm = Math.min(gm, 0.55); /* float at the top while jump is held */
     P.vy += G * gm * dt; /* no extra float under a cave roof */ P.vx *= Math.exp(-0.05 * dt); /* a little extra hang time while you hold a flip */
+    if (!demo && L && !L.free && Math.abs(P.trick) > 2 && P.vyWas < 0 && P.vy >= 0) L.apex = { c: snapFrame(true), t: L.time }; P.vyWas = P.vy; /* the top of a flip: a candidate for the results photo */
     P.x += P.vx * dt; P.y += P.vy * dt;
     const spin = (k.r ? 1 : 0) - (k.l ? 1 : 0);
     if (spin) { P.whAcc = (P.whAcc || 0) + P.spinV * dt; if (P.whAcc > Math.PI && AU.ac) { P.whAcc -= Math.PI; noiseAt(AU.ac.currentTime, 0.09, 0.035, 1800 + Math.min(4, Math.abs(P.trick) / TAU) * 500); } P.spinV = 10; P.rot += spin * P.spinV * dt; P.trick += spin * P.spinV * dt; } /* starts at half a second per flip and winds up the longer you hold it */
@@ -1501,9 +1510,9 @@ function finishStage() {
   if (newBest && L.rec && L.rec.length) store.set('hourstone_ghost3_' + key, L.rec); /* the best run becomes the ghost you race next time */
   const find = rollFind(RW[med], L.ci), allF = L.finds.concat(find), newF = allF.filter(f => f.isNew);
   const last = L.si === CH[L.ci].stages.length - 1; persist();
-  $('resTitle').textContent = L.S.name; $('rank').textContent = rank; $('resCap').textContent = 'Frame grab, ' + fmt(L.time) + '. Tape ' + (L.ci + 1) + ', ' + L.C.era + '.';
+  $('resTitle').textContent = L.S.name; $('rank').textContent = rank; $('resCap').textContent = (L.shot ? 'Frame grab: ' + L.shot.n.toLowerCase() + ', ' + fmt(L.shot.t) : 'Frame grab, ' + fmt(L.time)) + '. Tape ' + (L.ci + 1) + ', ' + L.C.era + '.';
   $('resNote').textContent = (newF.length ? 'New in the sketchbook: ' + newF.map(f => f.it.name + ' (' + RARITY[f.it.r].toLowerCase() + ')').join(', ') + '. ' + (newF.some(f => f.page) ? 'A page is full, so Dawa has a parka for you. ' : '') : 'Nothing new for the sketchbook this time. ') + (L.newT && L.newT.length ? 'New in your trick list: ' + L.newT.join(', ').toLowerCase() + '. ' : '') + (med > pm ? MEDAL[med] + ' medal earned. ' : newBest && prev && prev.time ? 'New best time. ' : '') + (med < 3 ? MEDAL[med + 1] + ' needs ' + fmt(par[2 - med]) + ' or less.' : med > pm ? '' : 'Gold again. Nothing left to beat but your own time.');
-  { const t = document.createElement('canvas'); t.width = 640; t.height = Math.round(640 * cvs.height / cvs.width); t.getContext('2d').drawImage(cvs, 0, 0, t.width, t.height); $('resPhoto').src = t.toDataURL('image/jpeg', 0.82); }
+  $('resPhoto').src = (L.shot ? L.shot.c : snapFrame()).toDataURL('image/jpeg', 0.82);
   $('resStats').innerHTML = `<span>Time</span><span>${fmtT(L.time)}</span><span>Medal</span><span class="mrow m${med}">${MEDAL[med]}</span><span>Shards</span><span>${L.got} of ${tot}</span><span>Tricks landed</span><span>${L.tricks}${L.maxCombo > 1 ? ', best combo ' + L.maxCombo : ''}</span><span>Crashes</span><span>${L.crashes}</span><span>Shards earned</span><span>+${gain} shards</span><span>Sketchbook finds</span><span>${allF.length}${allF.length > 1 ? ', ' + (allF.length - 1) + ' from flips' : ''}</span>`;
   $('resNext').textContent = last ? 'Back to basecamp' : 'Next stage'; show('resHub', !last);
   show('hud', false); show('touch', false); show('hint', false); hintOn = null; show('results', true); $('resNext').focus(); setTimeout(() => { if (state === 'results') { noise(0.12, 0.25); tone(110, 0.25, 'triangle', 0.08, 60); if (med) [523, 659, 784, 1047].slice(0, med + 1).forEach((q, i) => tone(q, 0.18, 'triangle', 0.05, 0, AU.ac && AU.ac.currentTime + 0.1 + i * 0.08)); } }, 650); /* thud of the stamp, then a little fanfare per medal */
