@@ -565,9 +565,9 @@ function crash(why) {
   if (dev.god && !demo && state === 'play') { if (why === 'fall') { respawn(false); } return; } /* developer mode: can't crash */
   if (P.crash > 0 || (P.inv > 0 && why !== 'fall') || demo) { if (demo && why === 'fall') respawn(true); return; }
   L.whys = (L.whys || []).concat(why); L.combo = 0; L.comboT = 0; P.crash = 1.1; P.hearts--; L.crashes++; P.spin = (Math.random() < 0.5 ? -1 : 1) * 9;
-  shake = 1; burst(P.x, P.y - 16, 34, '#ffffff'); sfx.crash();
+  shake = 1; hitStop = 0.09; burst(P.x, P.y - 16, 34, '#ffffff'); sfx.crash();
 }
-function jump() { P.ground = false; P.vy = P.vy - JUMPV; P.coyote = 0; P.jumpBuf = 0; P.trick = 0; P.grabT = 0; sfx.jump(); burst(P.x, P.y, 8, L.Z.top); }
+function jump() { P.sq = -0.22; P.sqv = 0; P.ground = false; P.vy = P.vy - JUMPV; P.coyote = 0; P.jumpBuf = 0; P.trick = 0; P.grabT = 0; sfx.jump(); burst(P.x, P.y, 8, L.Z.top); }
 /* tricks: one place that names, scores and rewards them. Repeating a trick halves it, chaining tricks builds a combo, and every trick fills the boost meter */
 function airTricks() {
   const flips = Math.min(4, Math.floor((Math.abs(P.trick) + 1.7) / TAU)) /* a flip counts from about 4.9 of its 6.3 radians */, grab = P.grabT > 0.25;
@@ -611,7 +611,9 @@ function registerTrick(name, base, kind) {
 function land(gy) {
   const a = slopeAt(P.x), d = Math.abs(wrapA(P.rot - a));
   if (d > 2.5) { P.y = gy; crash('land'); return; } // landed on your head
-  P.ground = true; P.y = gy; P.rot = a; P.landT = L.time;
+  const impact = Math.max(0, P.vy * Math.cos(a) - P.vx * Math.sin(a)); /* how hard you hit the slope */
+  P.ground = true; P.y = gy; P.rot = a; P.landT = L.time; P.sq = clamp(impact / 1800, 0.08, 0.32); P.sqv = 0;
+  if (!demo) { const n = 4 + Math.min(14, impact / 70); for (let k = 0; k < n; k++) { const dir = k % 2 ? -1 : 1; parts.push({ x: P.x + dir * Math.random() * 12, y: P.y - 2, vx: dir * (60 + Math.random() * 170), vy: -40 - Math.random() * 120, life: 0.45, col: L.Z.top, r: 2.5 + Math.random() * 2.5 }); } if (impact > 900) { shake = Math.max(shake, Math.min(0.6, impact / 2600)); hitStop = Math.max(hitStop, 0.04); } } /* landing dust, and a thump for hard landings */
   P.s = clamp(P.vx * Math.cos(a) + P.vy * Math.sin(a), MINS, MAXB);
   if (d > 1.25) { P.s = Math.max(MINS, P.s * 0.75); P.rot = a; popup(P.x, P.y - 44, 'Wobbly landing', '#ff9a6a'); } /* crooked: you lose some speed, but the tricks still count */
   airTricks();
@@ -663,7 +665,7 @@ function stepPlayer(dt) {
     P.vy += G * (k.r !== k.l && !Z.ceiling ? 0.7 : 1) * dt; /* no extra float under a cave roof */ P.vx *= Math.exp(-0.05 * dt); /* a little extra hang time while you hold a flip */
     P.x += P.vx * dt; P.y += P.vy * dt;
     const spin = (k.r ? 1 : 0) - (k.l ? 1 : 0);
-    if (spin) { P.spinV = 10; P.rot += spin * P.spinV * dt; P.trick += spin * P.spinV * dt; } /* starts at half a second per flip and winds up the longer you hold it */
+    if (spin) { P.whAcc = (P.whAcc || 0) + P.spinV * dt; if (P.whAcc > Math.PI && AU.ac) { P.whAcc -= Math.PI; noiseAt(AU.ac.currentTime, 0.09, 0.035, 1800 + Math.min(4, Math.abs(P.trick) / TAU) * 500); } P.spinV = 10; P.rot += spin * P.spinV * dt; P.trick += spin * P.spinV * dt; } /* starts at half a second per flip and winds up the longer you hold it */
     else { const tgt = clamp(Math.atan2(P.vy, P.vx) * 0.55, -0.7, 0.7); P.rot = tgt + wrapA(P.rot - tgt) * Math.exp(-6 * dt); } /* let go and the skis level out quickly for the landing */
     if (k.d) P.grabT += dt;
     P.crouch = lerp(P.crouch, k.d ? 1.2 : 0.55, 1 - Math.exp(-10 * dt));
@@ -686,7 +688,7 @@ function stepPlayer(dt) {
     }
   }
   // shards
-  for (const sd of L.shards) { if (sd.got) continue; const sx = sd.x, sy = baseAt(sx) + sd.dy; if (Math.abs(sx - P.x) < 38 && Math.abs(sy - (P.y - 24)) < 50) { sd.got = true; L.got++; L.score += 100; sfx.shard(); burst(sx, sy, 10, '#7fe3ff'); } }
+  for (const sd of L.shards) { if (sd.got) continue; const sx = sd.x, sy = baseAt(sx) + sd.dy; if (Math.abs(sx - P.x) < 38 && Math.abs(sy - (P.y - 24)) < 50) { sd.got = true; L.got++; L.score += 100; const st = [0, 4, 7][Math.min(2, L.got - 1)]; tone(1318 * Math.pow(2, st / 12), 0.09, 'triangle', 0.07); tone(1760 * Math.pow(2, st / 12), 0.14, 'triangle', 0.06, 0, AU.ac && AU.ac.currentTime + 0.05); burst(sx, sy, 14, '#7fe3ff'); if (L.got === L.shards.length) { popup(sx, sy - 40, 'All ' + L.shards.length + ' shards!', '#7fe3ff'); [1047, 1319, 1568, 2093].forEach((q, i) => tone(q, 0.2, 'triangle', 0.05, 0, AU.ac && AU.ac.currentTime + 0.12 + i * 0.07)); } } /* each shard rings higher than the last */ }
   // checkpoints and finish
   for (const c of L.cps) if (P.x > c && c > L.cp) { L.cp = c; popup(c, baseAt(c) - 90, 'Checkpoint', '#7fe3ff'); sfx.cp(); }
   if (P.x > L.finish && !demo) finishStage();
@@ -696,7 +698,7 @@ const STOMP = new Set(['log', 'rock', 'stump', 'crate', 'sled', 'mammoth', 'dron
 function obsTop(o) { if (o.k === 'geyser') return baseAt(o.x) - (geyserUp(o) ? 84 : 0); if (o.k === 'meteor') return baseAt(o.x) - (meteorHit(o) ? 90 : 0); return baseAt(o.x) - o.fly - o.h + (o.fly ? Math.sin(P.t * 3 + o.ph) * 14 : 0); }
 function obsBot(o) { if (o.k === 'geyser' || o.k === 'meteor') return baseAt(o.x); return obsTop(o) + o.h; }
 function meteorPhase(o) { return (P.t * 0.42 + o.ph) % 2.4; } /* 0 to 1.6 smoulder, 1.6 to 2.0 falling, 2.0 to 2.4 impact */
-function meteorHit(o) { return meteorPhase(o) >= 2.0; }
+function meteorHit(o) { const ph = meteorPhase(o); return ph >= 2.0 && ph < 2.3; } /* the burn only hurts for its first 0.3 s */
 function geyserUp(o) { return (P.t * 0.5 + o.ph) % 2 < 0.8; }
 function stepWorld(dt) {
   for (const o of L.obs) if (o.vx && Math.abs(o.x - P.x) < 1400) o.x += o.vx * dt;
@@ -730,6 +732,7 @@ function stepFx(dt) {
   for (let i = parts.length - 1; i >= 0; i--) { const p = parts[i]; p.life -= dt; if (p.life <= 0) { parts.splice(i, 1); continue; } p.vy += 700 * dt; p.x += p.vx * dt; p.y += p.vy * dt; }
   for (let i = pops.length - 1; i >= 0; i--) { const p = pops[i]; p.t -= dt; p.y -= 40 * dt; if (p.t <= 0) pops.splice(i, 1); }
   shake = Math.max(0, shake - dt * 2.5);
+  { const k = 260, d = 16; P.sqv = (P.sqv || 0) + (-(P.sq || 0) * k - (P.sqv || 0) * d) * dt; P.sq = clamp((P.sq || 0) + P.sqv * dt, -0.35, 0.4); } /* squash and stretch spring back */
 }
 
 /* ================= drawing: characters ================= */
@@ -1065,14 +1068,14 @@ function render(dt) {
   const sky = g.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, Z.sky[0]); sky.addColorStop(1, Z.sky[1]); g.fillStyle = sky; g.fillRect(0, 0, W, H);
   g.setTransform(sc, 0, 0, sc, 0, 0);
   drawBackground(VW);
-  const sh = reduced ? 0 : shake * 6;
+  const sh = reduced || !settings.shake ? 0 : shake * shake * 18;
   g.save(); g.translate(-cam.x + (Math.random() - 0.5) * sh, -cam.y + (Math.random() - 0.5) * sh);
   drawDeco(VW); drawTerrain(VW); drawMarkers(); drawShards(); if (L.hub) drawHub(VW);
   for (const o of L.obs) if (o.x > cam.x - 120 && o.x < cam.x + VW + 120) drawObs(o);
   if (L.yeti) drawYeti(L.yeti.x, L.yeti.y, L.yeti.ph, L.yeti.s > 40, 1, L.ci > 0 || L.si === 2, { air: L.yeti.air > 0 || L.yeti.throwT > 0, look: L.yeti.look, roar: L.yeti.roarT > 0, wave: L.yeti.friendly && L.yeti.look });
   if (L.ghost && !L.hub && !demo) { const gd = L.ghost, k = Math.min(gd.length / 3 - 2, Math.floor(L.time * 10)), f = L.time * 10 - k; if (k >= 0) { const i = k * 3, gx = gd[i] + (gd[i + 3] - gd[i]) * f, gyy = gd[i + 1] + (gd[i + 4] - gd[i + 1]) * f; g.globalAlpha = 0.32; drawArlo(gx, gyy, gd[i + 2], 0.3, false, P.t, false, 1); g.globalAlpha = 1; } } /* your best run, see-through */
   if (L.hub) { WALK = P.walkT || 0; g.save(); g.translate(P.x, 0); g.scale(P.face || 1, 1); g.translate(-P.x, 0); drawArlo(P.x, P.y, P.rot * (P.face || 1), 0.1, false, P.t, false, 1); g.restore(); WALK = null; }
-  else if (!(P.inv > 0 && Math.floor(P.inv * 12) % 2)) drawArlo(P.x, P.y, P.rot, P.crouch, !P.ground && P.crash <= 0, P.t, P.grabT > 0.05 && !P.ground, 1);
+  else if (!(P.inv > 0 && Math.floor(P.inv * 12) % 2)) { const q = settings.motion ? (P.sq || 0) : 0; g.save(); g.translate(P.x, P.y); g.rotate(P.rot); g.scale(1 + q * 0.8, 1 - q); g.rotate(-P.rot); g.translate(-P.x, -P.y); drawArlo(P.x, P.y, P.rot, P.crouch, !P.ground && P.crash <= 0, P.t, P.grabT > 0.05 && !P.ground, 1); g.restore(); }
   for (const p of parts) { g.globalAlpha = clamp(p.life * 2, 0, 1); g.fillStyle = p.col; g.beginPath(); g.arc(p.x, p.y, p.r, 0, TAU); g.fill(); }
   g.globalAlpha = 1;
   drawLava(VW);
@@ -1251,6 +1254,8 @@ const PARK = {
   pine: { n: 'Pine green', c: '#2f7a55', s: '#e8d9a0', a: '#1d4a35', p: 80 }, violet: { n: 'Dusk violet', c: '#8a5bd6', s: '#ffb7e6', a: '#4f2f94', p: 100 },
   gold: { n: 'Gold shell', c: '#e9b73a', s: '#fff3c4', a: '#8a6414', p: 200 }, fur: { n: 'Yeti fur', c: '#eef3f8', s: '#9fdcff', a: '#7f98b0', p: 0, cones: 12 }
 };
+/* player settings (the settings panel edits these) */
+const settings = Object.assign({ music: 0.8, sfx: 1, shake: true, flashes: true, motion: true, speed: 1, battery: 3, nofail: false }, store.get('hourstone_settings', {}));
 /* ================= developer mode ================= */
 const dev = Object.assign({ god: false, boost: false, info: false, speed: 1 }, store.get('hourstone_dev', {}));
 function devSave() { store.set('hourstone_dev', dev); show('devInfo', dev.info); }
@@ -1288,7 +1293,7 @@ function devOpen() {
 }
 function devClose() { show('devPanel', false); if (state === 'devpanel') state = devPrev === 'play' ? 'play' : devPrev; if (state === 'hub') hubStats(); }
 function devTick() { if (!dev.info) return; const el = $('devInfo'); el.textContent = `state ${state}\nx ${Math.round(P.x)}  y ${Math.round(P.y)}\nspeed ${Math.round(P.s)}  air ${P.ground ? 'no' : 'yes'}\nfps ${Math.round(1 / Math.max(0.001, lastDt))}  boost ${L ? (L.boost || 0).toFixed(2) : 0}`; }
-let lastDt = 0.016;
+let lastDt = 0.016, hitStop = 0;
 const GAME_SPEED = 0.9, PACE = 850 * GAME_SPEED, TIERS = [1.2, 1.5, 2.0], MEDAL = ['No medal', 'Bronze', 'Silver', 'Gold'], MBONUS = [0, 15, 35, 75];
 const parOf = S => TIERS.map(k => Math.round(S.len / PACE * k)); /* gold, silver, bronze in whole seconds */
 const medalOf = (S, t) => { const p = parOf(S); return t <= p[0] ? 3 : t <= p[1] ? 2 : t <= p[2] ? 1 : 0; };
@@ -1700,7 +1705,7 @@ function frame(now) {
   let dt = Math.min(0.05, (now - last) / 1000); last = now; lastDt = dt; devTick();
   music();
   if (state === 'play' || state === 'title') {
-    acc += dt * GAME_SPEED * dev.speed; let n = 0; /* the whole game runs a bit slower than real time */
+    if (hitStop > 0) { hitStop -= dt; } else acc += dt * GAME_SPEED * dev.speed * settings.speed; let n = 0; /* hit-stop freezes the world for a few frames */ /* the whole game runs a bit slower than real time */
     while (acc >= 1 / 120 && n < 8) { stepPlayer(1 / 120); stepWorld(1 / 120); acc -= 1 / 120; n++; if (state !== 'play' && state !== 'title') break; }
     if (state === 'play') { L.time += dt; if (L.rec) { L.gT += dt; while (L.gT >= 0.1) { L.gT -= 0.1; L.rec.push(Math.round(P.x), Math.round(P.y), Math.round(P.rot * 100) / 100); } } } /* record this run, 10 samples a second, for the ghost */
     if (state === 'title' && P.x > L.finish - 400) respawn(true);
