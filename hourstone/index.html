@@ -1759,7 +1759,7 @@ function hubStats() {
   let gold = 0, tot = 0; CH.forEach((C, ci) => C.stages.forEach((S, si) => { tot++; const b = save.best[ci + '-' + si]; if (b && b.medal === 3) gold++; }));
   $('hhMed').textContent = gold + ' of ' + tot + ' gold'; $('hhCone').textContent = save.cones.length + ' of ' + CONES.length; $('hhBank').textContent = save.bank;
   const nx = CH.findIndex((C, i) => tapeOpen(i) && !save.best[i + '-2']);
-  $('hhHint').textContent = nx >= 0 ? 'Next tape: ' + CH[nx].title + '.' : 'Every tape cleared. Go after gold times, pinecones and the sketchbook.';
+  $('hhHint').textContent = nx >= 0 ? 'Next tape: ' + CH[nx].title + '.' + (isTouch ? '' : ' Number keys jump to a door.') : 'Every tape cleared. Go after gold times, pinecones and the sketchbook.';
 }
 function startHub(from, quiet) {
   ['title', 'fail', 'results', 'pause', 'chapterCard', 'ending', 'dlg', 'lbTop', 'hud', 'hubPanel', 'hubPrompt'].forEach(i => show(i, false));
@@ -1792,7 +1792,7 @@ function hubTargets() {
 function hubNear() { let b = null, bd = 70; for (const t of hubTargets()) { const d = Math.abs(t.x - P.x); if (d < bd) { bd = d; b = t; } } return b; }
 function stepHub(dt) {
   const dir = (keys.ArrowRight || keys.KeyD || touch.r ? 1 : 0) - (keys.ArrowLeft || keys.KeyA || touch.l ? 1 : 0);
-  P.hv = lerp(P.hv || 0, dir * (keys.ShiftLeft || keys.ShiftRight ? 470 : 300), 1 - Math.exp(-12 * dt));
+  P.hv = lerp(P.hv || 0, dir * (keys.ShiftLeft || keys.ShiftRight || touch.b ? 470 : 300), 1 - Math.exp(-12 * dt)); /* Shift, the Boost button or a controller's boost runs */
   P.x = clamp(P.x + P.hv * dt, 50, HUB_W - 50); P.y = baseAt(P.x); P.rot = slopeAt(P.x) * 0.7; P.t += dt;
   if (Math.abs(P.hv) > 8) { P.face = P.hv > 0 ? 1 : -1; P.walkT = (P.walkT || 0) + dt * Math.abs(P.hv) * 0.034; }
   CONES.forEach((cx, i) => { if (!save.cones.includes(i) && Math.abs(cx - P.x) < 34) { save.cones.push(i); persist(); popup(P.x, P.y - 90, 'Pinecone ' + save.cones.length + ' of ' + CONES.length, '#e8a566'); sfx.shard(); hubStats(); } });
@@ -1950,6 +1950,7 @@ addEventListener('keydown', e => {
   if (state === 'dialog' && ['Space', 'Enter', 'KeyZ', 'ArrowRight'].includes(e.code)) { advance(); return; }
   if (state === 'reel' && ['Space', 'Enter', 'ArrowUp', 'KeyW', 'KeyZ'].includes(e.code)) { reelTap(); return; }
   if (state === 'hub' && e.code === 'KeyI') openAlbum();
+  if (state === 'hub' && /^Digit[1-6]$/.test(e.code)) { const ti = +e.code.slice(5) - 1; if (tapeOpen(ti)) { P.x = HUBX.door(ti); P.y = baseAt(P.x); openTape(ti); } else { popup(P.x, P.y - 90, 'Tape ' + (ti + 1) + ' is locked', '#ff9a6a'); sfx.land(); } return; } /* number keys go straight to a tape */
   if (state === 'hub' && ['ArrowUp', 'KeyW', 'Enter', 'KeyE', 'Space'].includes(e.code)) hubAct();
   else if (state === 'panel' && e.code === 'Escape') { if (!closePeek()) closePanel(); }
   if (state === 'play' && e.code === 'KeyR') { if (L.free) startFree(L.ci); else startStage(L.ci, L.si, true); return; } /* quick restart */
