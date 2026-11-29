@@ -1876,10 +1876,10 @@ function openSettings() {
   if (state === 'settings') return; audioInit(); setPrev = state; state = 'settings'; show('pause', false);
   $('setBox').innerHTML = '<h2>Settings</h2>' + SETS.map((o, i) => o.only && !o.only() ? '' : o.h ? `<div class="sec">${o.h}${o.p ? ` <small>${o.p}</small>` : ''}</div>` :
     `<div class="set" data-i="${i}"><span class="sl">${o.n}${o.d ? `<small>${o.d}</small>` : ''}</span><button class="sa l" data-d="-1" aria-label="${o.n}: lower"></button><output class="sv" aria-live="polite"></output><button class="sa r" data-d="1" aria-label="${o.n}: higher"></button></div>`).join('') +
-    '<div class="row"><button class="btn go" id="setDone">Done</button></div>';
+    '<div class="row"><button class="btn go" id="setDone">Done</button><button class="btn" id="setTips">Show the tips again</button></div>';
   SETS.forEach((o, i) => { if (!o.h) setRow(i); });
   $('setBox').querySelectorAll('.sa').forEach(b => b.onclick = () => setChange(+b.parentNode.dataset.i, +b.dataset.d));
-  $('setDone').onclick = closeSettings; show('settings', true); show('hubPrompt', false);
+  $('setDone').onclick = closeSettings; $('setTips').onclick = () => { Object.keys(save.told).forEach(k => { if (k.startsWith('h_')) delete save.told[k]; }); persist(); $('setTips').textContent = 'Tips will show again'; $('setTips').disabled = true; sfx.blip(); }; show('settings', true); show('hubPrompt', false);
   const first = $('setBox').querySelector('.sa:not(:disabled)'); if (first) first.focus();
 }
 function closeSettings() {
