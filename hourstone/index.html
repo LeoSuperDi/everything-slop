@@ -48,8 +48,9 @@ kbd { font: 18px/1 var(--osd); padding: 1px 7px 0; border: 1px solid var(--line)
 .batt i { width: 9px; height: 10px; background: rgba(239, 236, 228, .2); }
 .batt i.on { background: var(--paper); }
 .batt.low i.on { background: var(--rec); }
-#shardN { font: 700 19px var(--body); font-variant-numeric: tabular-nums; }
-#shardN::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 8px; background: var(--glow); transform: rotate(45deg); }
+#shardN { display: inline-flex; gap: 9px; align-items: center; padding: 0 3px; }
+#shardN i { width: 11px; height: 11px; transform: rotate(45deg); border: 2px solid var(--c); background: transparent; opacity: .55; }
+#shardN i.on { background: var(--c); opacity: 1; box-shadow: 0 0 8px var(--c); } /* a gem per shard, lit in its own colour */
 .tb2 { font: 22px/1 var(--osd); letter-spacing: .5px; padding: 8px 11px 6px; border: 1px solid var(--line); border-radius: 4px; background: rgba(13, 15, 19, .55); color: var(--paper); }
 .tb2:hover { background: rgba(13, 15, 19, .8); }
 #score { position: absolute; right: calc(var(--gx) + 14px); top: calc(var(--gy) + 62px); text-align: right; font: 900 46px/1 var(--display); font-variant-numeric: tabular-nums; text-shadow: 0 1px 10px rgba(0, 0, 0, .45); pointer-events: none; }
@@ -540,6 +541,7 @@ function makeObs(k, x, R) {
   return o;
 }
 function mixHex(a, b, t) { const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16), m = sh => Math.round(((pa >> sh) & 255) * (1 - t) + ((pb >> sh) & 255) * t); return '#' + ((1 << 24) | (m(16) << 16) | (m(8) << 8) | m(0)).toString(16).slice(1); }
+const SHARD_COL = ['#7fe3ff', '#ff7ad9', '#ffcf3f']; /* each of a stage's three shards has its own colour */
 function buildLevel(ci, si, free) { /* free ride: si only picks the light (day, dusk, night) */
   const C = CH[ci], S = free ? { kind: 'free', len: 26000, name: 'Free ride' } : C.stages[si], R = rng(free ? (Math.random() * 1e9) | 0 : 1000 + ci * 37 + si * 11), Z0 = ZONES[C.zone];
   /* stage 1 flows (more kickers, fewer obstacles), stage 2 is technical (more drops, gaps and the era's feature), the chase is busy; each has its own light */
@@ -587,7 +589,7 @@ function buildLevel(ci, si, free) { /* free ride: si only picks the light (day, 
     else if (r < 0.8) { const len = 900 + R() * 700, gr = 0.2 + R() * 0.1; seg(len, () => STEP * gr); placeObs(x0, X()); placeShards(x0, X()); } /* moguls removed: a clean run instead */
     else { const len = 700 + R() * 500, gr = 0.04 + R() * 0.03; seg(len, () => STEP * gr); placeObs(x0, X()); placeShards(x0, X()); }
   }
-  if (!free) { const end = X(); for (let k = 0; k < 3; k++) { const pool = cand.filter(c => c.x >= end * k / 3 && c.x < end * (k + 1) / 3 && c.x > 900); let c = pool.length ? pool[Math.floor(R() * pool.length)] : { x: end * (k + 0.5) / 3, dy: -34 }; if (!c.kick) { let ix = Math.floor(c.x / STEP); while (ix < gap.length - 2 && (gap[ix] || gap[ix + 1] || gap[ix - 1])) ix++; c = { x: ix * STEP, dy: -34 }; } shards.push({ x: c.x, dy: c.dy, got: false }); }
+  if (!free) { const end = X(); for (let k = 0; k < 3; k++) { const pool = cand.filter(c => c.x >= end * k / 3 && c.x < end * (k + 1) / 3 && c.x > 900); let c = pool.length ? pool[Math.floor(R() * pool.length)] : { x: end * (k + 0.5) / 3, dy: -34 }; if (!c.kick) { let ix = Math.floor(c.x / STEP); while (ix < gap.length - 2 && (gap[ix] || gap[ix + 1] || gap[ix - 1])) ix++; c = { x: ix * STEP, dy: -34 }; } shards.push({ x: c.x, dy: c.dy, got: false, c: SHARD_COL[k % SHARD_COL.length] }); }
     for (const sh of shards) { const o = obs.find(o => !o.fly && !o.vx && Math.abs(o.x - sh.x) < o.w / 2 + 44); if (o) sh.dy = Math.min(sh.dy, -((o.k === 'geyser' ? 84 : o.h) + 64)); } } /* never inside an obstacle: hang it above, where the jump over it passes */
   const finish = X() + 300; seg(1600, () => STEP * 0.05);
   const decoOk = x => { const i = Math.floor(x / STEP); if (i < 4 || i > gy.length - 5) return false; for (let k = i - 5; k <= i + 5; k++) if (gap[k]) return false; if (Math.abs(gy[i + 3] - gy[i - 3]) / 60 > 0.55) return false; return !kickers.some(([a, b]) => x > a - 80 && x < b + 120); };
@@ -792,7 +794,7 @@ function stepPlayer(dt) {
     }
   }
   // shards
-  for (const sd of L.shards) { if (sd.got) continue; const sx = sd.x, sy = baseAt(sx) + sd.dy; if (Math.abs(sx - P.x) < 38 && Math.abs(sy - (P.y - 24)) < 50) { sd.got = true; L.got++; L.score += 100; buzz(12); const st = [0, 4, 7][Math.min(2, L.got - 1)]; tone(1318 * Math.pow(2, st / 12), 0.09, 'triangle', 0.07); tone(1760 * Math.pow(2, st / 12), 0.14, 'triangle', 0.06, 0, AU.ac && AU.ac.currentTime + 0.05); burst(sx, sy, 14, '#7fe3ff'); if (L.got === L.shards.length) { popup(sx, sy - 40, 'All ' + L.shards.length + ' shards!', '#7fe3ff'); [1047, 1319, 1568, 2093].forEach((q, i) => tone(q, 0.2, 'triangle', 0.05, 0, AU.ac && AU.ac.currentTime + 0.12 + i * 0.07)); } } /* each shard rings higher than the last */ }
+  for (const sd of L.shards) { if (sd.got) continue; const sx = sd.x, sy = baseAt(sx) + sd.dy; if (Math.abs(sx - P.x) < 38 && Math.abs(sy - (P.y - 24)) < 50) { sd.got = true; L.got++; L.score += 100; buzz(12); const st = [0, 4, 7][Math.min(2, L.got - 1)]; tone(1318 * Math.pow(2, st / 12), 0.09, 'triangle', 0.07); tone(1760 * Math.pow(2, st / 12), 0.14, 'triangle', 0.06, 0, AU.ac && AU.ac.currentTime + 0.05); burst(sx, sy, 14, sd.c || '#7fe3ff'); if (L.got === L.shards.length) { popup(sx, sy - 40, 'All ' + L.shards.length + ' shards!', '#ffcf3f'); [1047, 1319, 1568, 2093].forEach((q, i) => tone(q, 0.2, 'triangle', 0.05, 0, AU.ac && AU.ac.currentTime + 0.12 + i * 0.07)); } } /* each shard rings higher than the last */ }
   // checkpoints and finish
   for (const c of L.cps) if (P.x > c && c > L.cp) { L.cp = c; popup(c, baseAt(c) - 90, 'Checkpoint', '#7fe3ff'); sfx.cp(); }
   if (P.x > L.finish && !demo) { if (L.free) nextFree(); else finishStage(); }
@@ -1157,7 +1159,7 @@ function drawMarkers() {
 }
 function drawShards() {
   for (const sd of L.shards) { if (sd.got || sd.x < cam.x - 40 || sd.x > cam.x + 2000) continue; const y = baseAt(sd.x) + sd.dy + Math.sin(P.t * 4 + sd.x) * 4;
-    g.save(); g.translate(sd.x, y); g.rotate(Math.PI / 4 + Math.sin(P.t * 2 + sd.x) * 0.3); g.fillStyle = 'rgba(127,227,255,.25)'; g.fillRect(-12, -12, 24, 24); g.fillStyle = '#7fe3ff'; g.strokeStyle = '#14162e'; g.lineWidth = 2.5; g.fillRect(-7, -7, 14, 14); g.strokeRect(-7, -7, 14, 14); g.fillStyle = '#fff'; g.fillRect(-5, -5, 4, 4); g.restore(); }
+    g.save(); g.translate(sd.x, y); g.rotate(Math.PI / 4 + Math.sin(P.t * 2 + sd.x) * 0.3); const sc0 = sd.c || '#7fe3ff'; g.fillStyle = hexA(sc0, 0.28); g.fillRect(-12, -12, 24, 24); g.fillStyle = sc0; g.strokeStyle = '#14162e'; g.lineWidth = 2.5; g.fillRect(-7, -7, 14, 14); g.strokeRect(-7, -7, 14, 14); g.fillStyle = '#fff'; g.fillRect(-5, -5, 4, 4); g.restore(); }
 }
 function drawLava(VW) {
   if (!L.lava) return; const x = L.lava.x;
@@ -2031,7 +2033,7 @@ function frame(now) {
   cam.x = lerp(cam.x, tx, 1 - Math.exp(-8 * dt)); { const sy = P.y - cam.y, fast = sy < 540 * 0.2 || sy > 540 * 0.8; cam.y = lerp(cam.y, ty, 1 - Math.exp(-(sy < 540 * 0.1 ? 40 : fast ? 18 : cv ? 9 : 6) * dt)); if (P.y - cam.y < 540 * 0.22) cam.y = P.y - 540 * 0.22; /* Arlo's head never leaves the top of the screen */ } /* catch up quickly when Arlo nears the top or bottom edge */
   render(dt);
   if (state === 'play' && (hudT += dt) > 0.1) {
-    hudT = 0; $('hearts').innerHTML = Array.from({ length: P.maxH || 3 }, (_, k) => '<i class="' + (k < P.hearts ? 'on' : '') + '"></i>').join(''); $('hearts').classList.toggle('low', P.hearts === 1); $('shardN').textContent = L.got + ' / ' + L.shards.length; $('timeN').textContent = fmtTC(L.time);
+    hudT = 0; $('hearts').innerHTML = Array.from({ length: P.maxH || 3 }, (_, k) => '<i class="' + (k < P.hearts ? 'on' : '') + '"></i>').join(''); $('hearts').classList.toggle('low', P.hearts === 1); { const sn = $('shardN'), key = L.shards.map(sd => sd.got ? 1 : 0).join(''); if (sn.dataset.k !== key) { sn.dataset.k = key; sn.innerHTML = L.shards.map(sd => `<i class="${sd.got ? 'on' : ''}" style="--c:${sd.c || '#7fe3ff'}"></i>`).join(''); sn.setAttribute('aria-label', L.got + ' of ' + L.shards.length + ' shards'); } } $('timeN').textContent = fmtTC(L.time);
     hintTick(); $('score').firstChild.nodeValue = L.score;
     if (dev.boost) L.boost = 1;
     if (L.ghost) { const gd = L.ghost; let lo = 0, hi = gd.length / 3 - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (gd[m * 3] < P.x) lo = m + 1; else hi = m; } const d = L.time - lo / 10, el = $('ghostN'); el.textContent = Math.abs(d) < 0.05 ? 'Level with your best' : Math.abs(d).toFixed(1) + ' s ' + (d < 0 ? 'ahead of' : 'behind') + ' your best'; el.className = Math.abs(d) < 0.05 ? '' : d < 0 ? 'ahead' : 'behind'; } $('boostF').style.width = (L.boost * 100).toFixed(0) + '%'; if (L.boost > (L.lastBoost || 0) + 0.02) { const m = $('boostM'); m.classList.remove('pulse'); void m.offsetWidth; m.classList.add('pulse'); } L.lastBoost = L.boost; $('score').classList.toggle('zero', !L.score); $('tL').textContent = P.ground ? 'Brake' : 'Flip back'; $('tR').textContent = P.ground ? 'Push' : 'Flip'; $('boostM').classList.toggle('full', L.boost > 0.98); $('comboN').textContent = L.combo > 1 ? 'Combo \u00d7' + Math.min(3, 1 + 0.5 * (L.combo - 1)) : '';
