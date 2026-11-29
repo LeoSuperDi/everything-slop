@@ -639,6 +639,7 @@ function airTricks() {
     const fresh = [flips && learnTrick((['', '', 'Double ', 'Triple ', 'Quadruple '][flips] + (P.trick > 0 ? 'front flip' : 'back flip')).replace(/^./, c => c.toUpperCase())), gn && learnTrick(gn), clean && learnTrick('Clean landing')].filter(Boolean);
     if (fresh.length) toast('New in your trick list: ' + fresh.join(' and ').toLowerCase());
     registerTrick(name, Math.round(flips * 500 * (1 + 0.35 * (flips - 1))) + (grab ? Math.round(P.grabT * 300) + (P.grabT >= 1.0 ? 200 : 0) : 0), { flips, grab, clean });
+    if (flips >= 2 && L.yeti && !L.yeti.friendly && L.yeti.x - P.x > 0 && L.yeti.x - P.x < 900) L.yeti.impT = 1.3; /* the yeti looks back and waves: he saw that */
     if (flips >= 4) { popup(P.x, P.y - 150, 'Huge!', '#ff7ad9'); shake = 0.5; [523, 784, 1047, 1568].forEach((q, i) => tone(q, 0.2, 'triangle', 0.05, 0, AU.ac && AU.ac.currentTime + i * 0.06)); }
     P.s = Math.min(MAXB, P.s + 90 * flips + (grab ? 40 : 0)); sfx.trick();
     if (flips && !demo && L.finds && state === 'play') {
@@ -791,7 +792,7 @@ function stepWorld(dt) {
       Yt.ballT = 3.2 + Math.random() * 2.5; Yt.throwT = 0.35; const sb = makeObs('snowball', Yt.x - 30, Math.random); sb.vx = -Math.max(220, P.s * 0.35); L.obs.push(sb); tone(240, 0.15, 'triangle', 0.05, 120); }
     for (let k = L.obs.length - 1; k >= 0; k--) { const o = L.obs[k]; if (o.k === 'snowball' && (o.x < P.x - 900 || isNaN(groundAt(o.x)))) L.obs.splice(k, 1); } /* snowballs that roll past or drop into a gap are gone */
     if (!Yt.friendly && !demo && d < 340 && Yt.cool <= 0) { Yt.roarT = 0.9; Yt.cool = 5; tone(120, 0.7, 'sawtooth', 0.06, 60); shake = Math.max(shake, 0.35); }
-    Yt.look = Yt.friendly ? d > 260 : d > 650 || Math.sin(P.t * 0.7) > 0.96;
+    Yt.impT = Math.max(0, (Yt.impT || 0) - dt); Yt.look = Yt.friendly ? d > 260 : d > 650 || Math.sin(P.t * 0.7) > 0.96 || Yt.impT > 0;
     if (!Yt.air && Yt.s > 200 && Math.random() < 0.35) parts.push({ x: Yt.x - 12, y: Yt.y, vx: -40 - Math.random() * 90, vy: -60 - Math.random() * 90, life: 0.45, col: L.Z.top, r: 2 + Math.random() * 2.5 });
     if (settings.nofail && !Yt.friendly && !demo && Yt.x - P.x > 1100) Yt.x = P.x + 1100; /* assist: he waits just out of sight */
     const gy = groundAt(Yt.x);
@@ -1167,7 +1168,7 @@ function render(dt) {
   g.translate(-cam.x + (Math.random() - 0.5) * sh, -cam.y + (Math.random() - 0.5) * sh);
   drawDeco(VW); drawTerrain(VW); drawMarkers(); drawShards(); if (L.hub) drawHub(VW);
   for (const o of L.obs) if (o.x > cam.x - 120 && o.x < cam.x + VW + 120) drawObs(o);
-  if (L.yeti) drawYeti(L.yeti.x, L.yeti.y, L.yeti.ph, L.yeti.s > 40, 1, L.ci > 0 || L.si === 2, { air: L.yeti.air > 0 || L.yeti.throwT > 0, look: L.yeti.look, roar: L.yeti.roarT > 0, wave: L.yeti.friendly && L.yeti.look });
+  if (L.yeti) drawYeti(L.yeti.x, L.yeti.y, L.yeti.ph, L.yeti.s > 40, 1, L.ci > 0 || L.si === 2, { air: L.yeti.air > 0 || L.yeti.throwT > 0, look: L.yeti.look, roar: L.yeti.roarT > 0, wave: (L.yeti.friendly && L.yeti.look) || L.yeti.impT > 0 });
   if (L.ghost && !L.hub && !demo) { const gd = L.ghost, k = Math.min(gd.length / 3 - 2, Math.floor(L.time * 10)), f = L.time * 10 - k; if (k >= 0) { const i = k * 3, gx = gd[i] + (gd[i + 3] - gd[i]) * f, gyy = gd[i + 1] + (gd[i + 4] - gd[i + 1]) * f; g.globalAlpha = 0.32; drawArlo(gx, gyy, gd[i + 2], 0.3, false, P.t, false, 1); g.globalAlpha = 1; } } /* your best run, see-through */
   if (L.hub) { WALK = P.walkT || 0; g.save(); g.translate(P.x, 0); g.scale(P.face || 1, 1); g.translate(-P.x, 0); drawArlo(P.x, P.y, P.rot * (P.face || 1), 0.1, false, P.t, false, 1); g.restore(); WALK = null; }
   else if (!(P.inv > 0 && Math.floor(P.inv * 12) % 2)) { const q = settings.motion ? (P.sq || 0) : 0; g.save(); g.translate(P.x, P.y); g.rotate(P.rot); g.scale(1 + q * 0.8, 1 - q); g.rotate(-P.rot); g.translate(-P.x, -P.y); drawArlo(P.x, P.y, P.rot, P.crouch, !P.ground && P.crash <= 0, P.t, P.grabT > 0.05 && !P.ground, 1); g.restore(); }
