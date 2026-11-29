@@ -1858,12 +1858,19 @@ $('failQuit').onclick = () => startHub(L.ci);
 $('endTitle').onclick = () => { show('ending', false); startHub(CH.length - 1); };
 
 /* ================= main loop ================= */
-function resize() { const dpr = Math.min(window.devicePixelRatio || 1, 2); cvs.width = Math.round(innerWidth * dpr); cvs.height = Math.round(innerHeight * dpr); }
+let dprCap = 2, perfMs = 0, perfN = 0, perfWas = 0, perfLock = false;
+function perfWatch(ms) { /* if play stays under about 40 frames a second, draw at a lower resolution */
+  if (state !== 'play' || ms > 250 || perfLock) return; perfMs += ms; perfN++;
+  if (perfN < 120) return; const avg = perfMs / perfN; perfMs = perfN = 0;
+  if (perfWas) { const helped = avg < perfWas * 0.85; perfWas = 0; if (!helped) { dprCap = dprCap < 1.5 ? 1.5 : 2; resize(); perfLock = true; return; } } /* no faster (a 30 fps power-saving cap, say): put it back and stop trying */
+  if (avg > 24 && dprCap > 1) { perfWas = avg; dprCap = dprCap > 1.5 ? 1.5 : 1; resize(); }
+}
+function resize() { const dpr = Math.min(window.devicePixelRatio || 1, dprCap); cvs.width = Math.round(innerWidth * dpr); cvs.height = Math.round(innerHeight * dpr); }
 addEventListener('resize', resize); resize();
 let last = performance.now(), acc = 0, hudT = 0;
 function frame(now) {
   requestAnimationFrame(frame);
-  let dt = Math.min(0.05, (now - last) / 1000); last = now; lastDt = dt; devTick();
+  perfWatch(now - last); let dt = Math.min(0.05, (now - last) / 1000); last = now; lastDt = dt; devTick();
   music(); skiTick();
   if (state === 'play' || state === 'title') {
     if (hitStop > 0) { hitStop -= dt; } else acc += dt * GAME_SPEED * dev.speed * settings.speed; let n = 0; /* hit-stop freezes the world for a few frames */ /* the whole game runs a bit slower than real time */
