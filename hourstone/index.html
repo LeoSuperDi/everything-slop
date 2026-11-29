@@ -234,6 +234,10 @@ body.touch #hubPrompt { bottom: 130px; }
 .note::before { content: ""; position: absolute; top: -8px; left: 50%; width: 44px; height: 14px; margin-left: -22px; background: rgba(240, 220, 140, .65); transform: rotate(calc(var(--r, 0deg) * -2)); }
 .note b { font: italic 400 14px/1.15 Georgia, serif; text-align: center; color: #2b2a33; }
 .note.can { cursor: pointer; border-radius: 3px; }
+.tlist { width: 100%; border-collapse: collapse; font: italic 400 15px/1.35 Georgia, serif; color: #2b2a33; }
+.tlist th { text-align: left; font-weight: 400; font-size: 17px; padding: 5px 10px 5px 0; white-space: nowrap; }
+.tlist td { padding: 5px 10px 5px 0; color: #5a5446; } .tlist td:last-child { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; padding-right: 0; }
+.tlist tr { border-bottom: 1px solid rgba(60, 100, 160, .16); } .tlist tr.no th { color: #9a9282; }
 .note.can:hover canvas, .note.can:focus-visible canvas { box-shadow: 0 3px 10px rgba(40, 30, 10, .35); }
 .panel.paper { position: relative; }
 .panel.peeking { overflow: hidden; } /* on phones the panel itself scrolls: pin it while the closer look is open */
@@ -339,11 +343,12 @@ body.still #game { transition: filter .3s; }
 .srow .mdl.plain::before { display: none; }
 #callout { position: fixed; left: 50%; top: 24%; transform: translateX(-50%); pointer-events: none; text-align: center; opacity: 0; }
 #callout b { display: block; font: 900 clamp(34px, 5.5vw, 64px)/1 var(--display); color: #fff; text-shadow: 0 3px 0 #14162e, 0 6px 18px rgba(0, 0, 0, .35); }
-#callout small { display: block; margin-top: 6px; font: 26px/1 var(--osd); color: #ffcf3f; text-shadow: 0 2px 0 #14162e; }
+#callout small { display: block; max-width: 92vw; margin: 6px auto 0; font: 26px/1.1 var(--osd); color: #ffcf3f; text-shadow: 0 2px 0 #14162e; }
 #callout.go { animation: callout 1.3s cubic-bezier(.2, 1.4, .4, 1) both; }
 #callout.big b { color: #ffcf3f; } #callout.big small { color: #fff; }
 @keyframes callout { 0% { opacity: 0; transform: translateX(-50%) scale(.5); } 15% { opacity: 1; transform: translateX(-50%) scale(1.08); } 25% { transform: translateX(-50%) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translateX(-50%) translateY(-18px); } }
-#hint { position: fixed; left: 50%; bottom: calc(max(26px, env(safe-area-inset-bottom, 0px)) + 120px); transform: translateX(-50%); padding: 12px 18px; border-radius: 4px; background: rgba(13, 15, 19, .82); border: 1px solid var(--line); font: 400 19px var(--body); pointer-events: none; white-space: nowrap; animation: fup .3s both; }
+#hint { position: fixed; left: 50%; bottom: calc(max(26px, env(safe-area-inset-bottom, 0px)) + 120px); transform: translateX(-50%); padding: 12px 18px; border-radius: 4px; background: rgba(13, 15, 19, .82); border: 1px solid var(--line); font: 400 19px var(--body); pointer-events: none; white-space: nowrap; animation: hup .3s both; }
+@keyframes hup { from { transform: translate(-50%, 10px); opacity: 0; } to { transform: translate(-50%, 0); opacity: 1; } } /* keeps the centring: the shared fade-up ended on transform: none and pushed tips off to the right */
 @media (prefers-reduced-motion: reduce) { #callout.go { animation-duration: 1ms; opacity: 1; } }
 /* developer mode: backtick opens it */
 #devInfo { position: fixed; left: calc(var(--gx) + 14px); bottom: calc(var(--gy) + 10px); font: 18px/1.3 var(--osd); color: #8ff0b0; text-shadow: 0 1px 4px #000; pointer-events: none; white-space: pre; }
@@ -623,6 +628,8 @@ function airTricks() {
     const gn = !grab ? '' : P.grabT >= 1.0 ? 'Japan grab' : flips ? (P.trick > 0 ? 'Nose grab' : 'Tail grab') : P.grabT >= 0.55 ? 'Mute grab' : 'Safety grab'; /* the grab's name depends on how you do it */
     const name = (flips ? (flips > 1 ? (['', '', 'Double ', 'Triple ', 'Quadruple '][flips]) : '') + (flips > 1 ? (P.trick > 0 ? 'front flip' : 'back flip') : (P.trick > 0 ? 'Front flip' : 'Back flip')) : '') + (flips && grab ? ' + ' + gn.toLowerCase() : gn);
     const clean = flips > 0 && P.clean; if (clean) { P.s = Math.min(MAXB, P.s + 60); burst(P.x, P.y - 10, 12, '#8fe6ff'); }
+    const fresh = [flips && learnTrick((['', '', 'Double ', 'Triple ', 'Quadruple '][flips] + (P.trick > 0 ? 'front flip' : 'back flip')).replace(/^./, c => c.toUpperCase())), gn && learnTrick(gn), clean && learnTrick('Clean landing')].filter(Boolean);
+    if (fresh.length) toast('New in your trick list: ' + fresh.join(' and ').toLowerCase());
     registerTrick(name, Math.round(flips * 500 * (1 + 0.35 * (flips - 1))) + (grab ? Math.round(P.grabT * 300) + (P.grabT >= 1.0 ? 200 : 0) : 0), { flips, grab, clean });
     if (flips >= 4) { popup(P.x, P.y - 150, 'Huge!', '#ff7ad9'); shake = 0.5; [523, 784, 1047, 1568].forEach((q, i) => tone(q, 0.2, 'triangle', 0.05, 0, AU.ac && AU.ac.currentTime + i * 0.06)); }
     P.s = Math.min(MAXB, P.s + 90 * flips + (grab ? 40 : 0)); sfx.trick();
@@ -650,6 +657,7 @@ const HINTS = [
 ];
 const featNear = key => P.ground && L.Z.key === key && L.ci >= 0 && (L.feats || []).some(f => f - P.x > 0 && f - P.x < 700);
 let hintOn = null, hintT = 0;
+function toast(text) { if (demo) return; hintOn = 'toast'; hintT = 2.8; $('hint').textContent = text; show('hint', true); } /* a one-line note at the bottom, in the same spot as the tips */
 function hintTick() {
   if (demo || !L || L.hub) return; if (hintOn) { hintT -= 0.1; if (hintT <= 0) { show('hint', false); hintOn = null; } return; }
   for (const [id, when, text] of HINTS) if (!save.told['h_' + id] && when()) { save.told['h_' + id] = 1; persist(); hintOn = id; hintT = 3.2; $('hint').textContent = text(); show('hint', true); break; }
@@ -663,8 +671,7 @@ function registerTrick(name, base, kind) {
   L.score += pts; L.tricks++;
   L.boost = Math.min(1, L.boost + 0.1 + (kind.flips || 0) * 0.12 + (rep ? 0 : 0.08) + (kind.clean ? 0.1 : 0));
   if (kind.flips >= 2) L.st.doubles++; if (kind.grab) L.st.grabs++;
-  popup(P.x, P.y - 70, name + '  +' + pts, rep ? '#c9c2a2' : '#ffcf3f'); callout(name, '+' + pts + (kind.clean ? '  clean landing' : '') + (L.combo > 1 ? '  combo \u00d7' + mult : ''), (kind.flips || 0) >= 3);
-  if (L.combo > 1) popup(P.x, P.y - 96, 'Combo ×' + mult, '#8fe6ff'); else if (rep) popup(P.x, P.y - 96, rep === 1 ? 'Same trick again, 75% points' : 'Same trick again, half points', '#b0b4c0');
+  callout(name, '+' + pts + (kind.clean ? '  clean landing' : '') + (L.combo > 1 ? '  combo \u00d7' + mult : '') + (rep ? (rep === 1 ? '  repeat, 75%' : '  repeat, half points') : ''), (kind.flips || 0) >= 3); /* one message in the middle instead of three stacked over Arlo */
 }
 function land(gy) {
   const a = slopeAt(P.x), d = Math.abs(wrapA(P.rot - a));
@@ -1393,7 +1400,7 @@ let lastDt = 0.016, hitStop = 0;
 const GAME_SPEED = 0.9, PACE = 850 * GAME_SPEED, TIERS = [1.2, 1.5, 2.0], MEDAL = ['No medal', 'Bronze', 'Silver', 'Gold'], MBONUS = [0, 15, 35, 75];
 const parOf = S => TIERS.map(k => Math.round(S.len / PACE * k)); /* gold, silver, bronze in whole seconds */
 const medalOf = (S, t) => { const p = parOf(S); return t <= p[0] ? 3 : t <= p[1] ? 2 : t <= p[2] ? 1 : 0; };
-function freshSave() { return { ci: 0, si: 0, best: {}, bank: 0, cones: [], told: {}, parka: 'orange', owned: ['orange'], album: {}, endings: [] }; }
+function freshSave() { return { ci: 0, si: 0, best: {}, bank: 0, cones: [], told: {}, parka: 'orange', owned: ['orange'], album: {}, endings: [], tricks: {} }; }
 let state = 'title', save = Object.assign(freshSave(), store.get('hourstone_save', {})), runStats = store.get('hourstone_run', { time: 0, shards: 0, crashes: 0 });
 if (!Object.keys(save.told).length && (save.ci > 0 || save.si > 0)) { save.told.welcome = 1; for (let c = 0; c <= save.ci && c < CH.length; c++) { save.told['i' + c] = 1; if (c < save.ci) save.told['o' + c] = 1; for (let s = 0; s < 3; s++) if (c < save.ci || s <= save.si) save.told['b' + c + '-' + s] = 1; } }
 const show = (id, on) => $(id).classList.toggle('hidden', !on);
@@ -1616,18 +1623,32 @@ function doodle(cv, idx, found) {
   ];
   F[idx](); if (!found) { k.globalAlpha = 1; k.fillStyle = 'rgba(90,84,70,.7)'; k.font = 'italic 40px Georgia, serif'; k.textAlign = 'center'; k.fillText('?', 60, 58); }
 }
+const TRICKS = [ /* name, how to do it on a keyboard, on a touch screen */
+  ['Front flip', 'Hold → in the air', 'Hold Push in the air'], ['Back flip', 'Hold ← in the air', 'Hold Brake in the air'],
+  ['Double front flip', 'Two front flips in one jump', 'Two front flips in one jump'], ['Double back flip', 'Two back flips in one jump', 'Two back flips in one jump'],
+  ['Triple front flip', 'Big orange kickers give you the air for three', 'Big orange kickers give you the air for three'], ['Triple back flip', 'Three back flips off a big kicker', 'Three back flips off a big kicker'],
+  ['Quadruple front flip', 'Four. Take the biggest kicker and start spinning right away', 'Four. Take the biggest kicker and start spinning right away'], ['Quadruple back flip', 'Four back flips. Good luck', 'Four back flips. Good luck'],
+  ['Safety grab', 'Tap ↓ in the air', 'Tap Tuck in the air'], ['Mute grab', 'Hold ↓ in the air for a while', 'Hold Tuck in the air for a while'],
+  ['Nose grab', 'Grab during a front flip', 'Grab during a front flip'], ['Tail grab', 'Grab during a back flip', 'Grab during a back flip'],
+  ['Japan grab', 'Hold a grab for a whole second', 'Hold a grab for a whole second'], ['Clean landing', 'Land a flip with your skis flat to the slope', 'Land a flip with your skis flat to the slope']
+];
+function learnTrick(n) { if (demo || !n) return ''; const first = !save.tricks[n]; save.tricks[n] = (save.tricks[n] || 0) + 1; return first ? n : ''; } /* the sketchbook keeps a list */
 function openPeek(i) { /* a closer look at one drawing, with Arlo's note */
   closePeek(); const box = $('hpBox'); box.dataset.st = box.scrollTop; box.scrollTop = 0; box.classList.add('peeking'); const it = ITEMS[i], n = save.album[i] || 1, d = document.createElement('div'); d.className = 'peek'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', it.name);
   d.innerHTML = `<figure><canvas width="480" height="360"></canvas></figure><div class="pk"><b>${it.name}</b><small class="q${it.r}">${RARITY[it.r].toLowerCase()}, spotted ${n === 1 ? 'once' : n === 2 ? 'twice' : n + ' times'}</small><p>${NOTES[i]}</p><button class="btn" id="peekBack">Back to the book</button></div>`;
   $('hpBox').appendChild(d); doodle(d.querySelector('canvas'), i, true); d.onclick = e => { if (e.target === d || e.target.id === 'peekBack') closePeek(i); }; $('peekBack').focus(); sfx.blip();
 }
 function closePeek(i) { const d = document.querySelector('#hpBox .peek'); if (!d) return false; d.remove(); const box = $('hpBox'); box.classList.remove('peeking'); box.scrollTop = +box.dataset.st || 0; const n = i != null && document.querySelector(`#hpBox .note[data-n="${i}"]`); if (n) n.focus(); return true; }
+function trickPage() {
+  const got = TRICKS.filter(t => save.tricks[t[0]]).length;
+  return `<section><h3>Tricks I've landed<small>${got} of ${TRICKS.length}</small></h3><table class="tlist">${TRICKS.map(([n, kb, tc]) => { const c = save.tricks[n] || 0; return `<tr class="${c ? '' : 'no'}"><th>${c ? n : 'Not yet'}</th><td>${isTouch ? tc : kb}</td><td>${c ? (c === 1 ? 'once' : c + ' times') : ''}</td></tr>`; }).join('')}</table></section>`;
+}
 function openAlbum() {
   const rot = i => ((hash(i + 3) - 0.5) * 5).toFixed(1) + 'deg';
   const zones = CH.map((C, z) => `<section><h3>${C.title}<small>${pageDone(z) ? 'Page full, parka earned' : pageN(z) + ' of ' + ITEMS.filter(it => it.zone === z).length}</small></h3><div class="notes">${ITEMS.map((it, i) => ({ it, i })).filter(o => o.it.zone === z).map(({ it, i }) => save.album[i]
     ? `<div class="note can" role="button" tabindex="0" aria-label="${it.name}: read Arlo's note" data-n="${i}" style="--r:${rot(i)}"><canvas width="240" height="180" data-i="${i}" data-f="1"></canvas><b>${it.name}</b><small class="q${it.r}">${RARITY[it.r].toLowerCase()}${save.album[i] > 1 ? ', \u00d7' + save.album[i] : ''}</small><small class="pc">${pct(itemOdds(i))} a flip</small></div>`
     : `<div class="note no"><canvas width="240" height="180" data-i="${i}"></canvas><b>Not spotted yet</b><small>${RARITY[it.r].toLowerCase()}</small><small class="pc">${pct(itemOdds(i))} a flip</small></div>`).join('')}</div></section>`).join('');
-  panel(`<div class="top"><h2>Arlo’s sketchbook</h2><span class="cnt">${albumCount()} of ${ITEMS.length} drawn</span></div><p>Everything I’ve spotted while chasing him. Landing flips helps: the bigger the flip, the rarer the find. Spares turn into shards, and a full page gets a parka from Dawa. Open a drawing to read what I wrote.</p><table class="odt"><tr><th></th>${RARITY.map(r => `<th>${r.toLowerCase()}</th>`).join('')}</tr>${[1, 2, 3, 4].map(n => { const o = findOdds(n, false); return `<tr><th>${['One flip', 'Double flip', 'Triple flip', 'Quadruple flip'][n - 1]}</th>${o.r.map(p => `<td>${pct(p)}</td>`).join('')}</tr>`; }).join('')}</table><div class="book">${zones}</div><div class="row"><button class="btn" id="hpClose">Close the book</button></div>`, 'paper');
+  panel(`<div class="top"><h2>Arlo’s sketchbook</h2><span class="cnt">${albumCount()} of ${ITEMS.length} drawn</span></div><p>Everything I’ve spotted while chasing him. Landing flips helps: the bigger the flip, the rarer the find. Spares turn into shards, and a full page gets a parka from Dawa. Open a drawing to read what I wrote.</p><table class="odt"><tr><th></th>${RARITY.map(r => `<th>${r.toLowerCase()}</th>`).join('')}</tr>${[1, 2, 3, 4].map(n => { const o = findOdds(n, false); return `<tr><th>${['One flip', 'Double flip', 'Triple flip', 'Quadruple flip'][n - 1]}</th>${o.r.map(p => `<td>${pct(p)}</td>`).join('')}</tr>`; }).join('')}</table><div class="book">${zones}${trickPage()}</div><div class="row"><button class="btn" id="hpClose">Close the book</button></div>`, 'paper');
   $('hpBox').querySelectorAll('canvas[data-i]').forEach(c => doodle(c, +c.dataset.i, !!c.dataset.f));
   $('hpBox').querySelectorAll('.note.can').forEach(n => { n.onclick = () => openPeek(+n.dataset.n); n.onkeydown = e => { if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); openPeek(+n.dataset.n); } }; });
 }
