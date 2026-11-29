@@ -527,20 +527,25 @@ function buildLevel(ci, si, free) { /* free ride: si only picks the light (day, 
   };
   const placeObs = (x0, x1) => { for (let x = Math.max(x0 + 320, safeX); x < x1 - 260; x += (Z.key === 3 ? 900 : 640) + R() * 640) /* far enough apart that one jump never lands on the next obstacle */ if (R() < (0.42 + diff * 0.35) * (style === 'flow' ? 0.7 : style === 'chase' ? 1.15 : 1)) obs.push(makeObs(Z.obs[Math.floor(R() * Z.obs.length)], x, R)); };
   const placeShards = (x0, x1) => { if (x1 - x0 > 600) cand.push({ x: x0 + 150 + R() * (x1 - x0 - 450), dy: -34 }); };
+  const kickPiece = gapOk => {
+    seg(280, () => STEP * 0.22);
+    const big = !Z.ceiling && R() < 0.33 + diff * 0.2, rs = X(); seg(big ? 150 : 110, t => -STEP * (big ? 0.6 : 0.45) * (0.4 + t)); const lip = X(); kickers.push([rs, lip, big]); /* big kickers send you high enough for 4 or 5 flips */
+    if (R() < 0.55 + diff * 0.3 && gapOk) { const w = 120 + R() * (40 + diff * 40), k = Math.round(w / STEP); for (let i = 0; i < k; i++) put(STEP * 0.35, true);
+      cand.push({ x: lip + 60, dy: -100, kick: true }); }
+    put(60 + R() * 50, false); seg(500, () => STEP * 0.42); seg(380, () => STEP * 0.24); safeX = X() + 2400;
+  };
+  const feats = []; let introDone = false, parkX = 0;
   seg(800, () => STEP * 0.07); cps.push(300);
   let lastCp = 0;
   while (X() < S.len) {
     const x0 = X(), r0 = R(), r = style === 'flow' ? r0 * 0.8 : style === 'tech' ? 0.3 + r0 * 0.7 : r0;
     if (X() - lastCp > 5200) { cps.push(X() + 60); lastCp = X(); seg(300, () => STEP * 0.12); continue; }
-    const feat = FEAT[C.zone]; if (feat && R() < feat.p * (style === 'tech' ? 1.8 : style === 'flow' ? 0.7 : 1)) { feat.make(); continue; }
+    const feat = FEAT[C.zone];
+    if (!introDone && style === 'flow' && !free && feat && X() > 2600) { introDone = true; seg(400, () => STEP * 0.12); feats.push(X()); feat.make(); continue; } /* stage 1 shows off the era's feature early, on open ground */
+    if (!parkX && !Z.ceiling && (style === 'tech' || free) && X() > S.len * 0.45) { seg(300, () => STEP * 0.14); parkX = X(); for (let k = 0; k < 3; k++) kickPiece(false); continue; } /* a kicker park: three in a row to chain flips */
+    if (feat && R() < feat.p * (style === 'tech' ? 1.8 : style === 'flow' ? 0.7 : 1)) { feats.push(X()); feat.make(); continue; }
     if (r < 0.32) { const len = 900 + R() * 1300, gr = 0.16 + R() * (0.16 + diff * 0.12); seg(len, () => STEP * gr); placeObs(x0, X()); placeShards(x0, X()); }
-    else if (r < 0.56) {
-      seg(280, () => STEP * 0.22);
-      const big = !Z.ceiling && R() < 0.33 + diff * 0.2, rs = X(); seg(big ? 150 : 110, t => -STEP * (big ? 0.6 : 0.45) * (0.4 + t)); const lip = X(); kickers.push([rs, lip, big]); /* big kickers send you high enough for 4 or 5 flips */
-      if (R() < 0.55 + diff * 0.3) { const w = 120 + R() * (40 + diff * 40), k = Math.round(w / STEP); for (let i = 0; i < k; i++) put(STEP * 0.35, true);
-        cand.push({ x: lip + 60, dy: -100, kick: true }); }
-      put(60 + R() * 50, false); seg(500, () => STEP * 0.42); seg(380, () => STEP * 0.24); safeX = X() + 2400;
-    }
+    else if (r < 0.56) kickPiece(true);
     else if (r < 0.66) { seg(220, () => STEP * 0.14); put(80 + R() * 70, false); seg(460, () => STEP * 0.45); seg(300, () => STEP * 0.2); safeX = X() + 1400; }
     else if (r < 0.8) { const len = 900 + R() * 700, gr = 0.2 + R() * 0.1; seg(len, () => STEP * gr); placeObs(x0, X()); placeShards(x0, X()); } /* moguls removed: a clean run instead */
     else { const len = 700 + R() * 500, gr = 0.04 + R() * 0.03; seg(len, () => STEP * gr); placeObs(x0, X()); placeShards(x0, X()); }
@@ -551,7 +556,7 @@ function buildLevel(ci, si, free) { /* free ride: si only picks the light (day, 
   const decoOk = x => { const i = Math.floor(x / STEP); if (i < 4 || i > gy.length - 5) return false; for (let k = i - 5; k <= i + 5; k++) if (gap[k]) return false; if (Math.abs(gy[i + 3] - gy[i - 3]) / 60 > 0.55) return false; return !kickers.some(([a, b]) => x > a - 80 && x < b + 120); };
   for (let x = 200; x < X(); x += 90 + R() * 260) { const d = { x, s: 0.7 + R() * 0.7, v: R() }; if (decoOk(x)) deco.push(d); }
   L = { finds: [], recent: [], combo: 0, comboT: 0, maxCombo: 0, boost: 0, st: { doubles: 0, grabs: 0, boostT: 0, close: 0 }, ci, si, C, Z, S, gy, gap, obs, shards, kickers, cps, deco, finish, n: gy.length, cp: cps[0], time: 0, score: 0, got: 0, tricks: 0, crashes: 0, lostT: 0 };
-  L.free = !!free;
+  L.free = !!free; L.feats = feats; L.parkX = parkX;
   if (S.kind === 'chase' || S.kind === 'escape') L.yeti = { x: 900, y: 0, s: 400, ph: 0, air: 0, vy: 0, friendly: S.kind === 'escape' };
   if (S.kind === 'escape') L.lava = { x: -900, s: 430 };
   L.chaseBase = 560 + ci * 18;
@@ -613,8 +618,16 @@ const HINTS = [
   ['kicker', () => P.ground && L.kickers.some(([a0]) => a0 - P.x > 0 && a0 - P.x < 600), () => 'Kicker ahead. It throws you high, so ' + (isTouch ? 'hold Push' : 'hold →') + ' in the air to flip'],
   ['land', () => !P.ground && Math.abs(P.trick) > 4.4, () => 'Let go to level out, then land'],
   ['boost', () => L.boost > 0.5, () => 'Boost is charged: ' + (isTouch ? 'hold Boost' : 'hold Shift') + ' to go faster'],
+  ['park', () => P.ground && L.parkX && L.parkX - P.x > 0 && L.parkX - P.x < 700, () => 'Kicker park: three in a row. Chain flips for a combo'],
+  ['f0', () => featNear(0), () => 'Rollers ahead. Jump off the crests for extra air'],
+  ['f1', () => featNear(1), () => 'Ledges ahead. Ride straight off them, one step at a time'],
+  ['f2', () => featNear(2), () => 'Big swells ahead. Jump from a crest to fly farther'],
+  ['f3', () => featNear(3), () => 'Glacier ahead: rollers or a steep ice chute. Tuck down the chute'],
+  ['f4', () => featNear(4), () => 'Meteor shower! When a crater glows red, jump it or slow down'],
+  ['f5', () => featNear(5), () => 'Rollers ahead. Jump off the crests for extra air'],
   ['tuck', () => P.ground && L.time > 8 && !save.told.h_tuck_seen, () => (isTouch ? 'Hold Tuck' : 'Hold ↓') + ' on the flats to go faster']
 ];
+const featNear = key => P.ground && L.Z.key === key && L.ci >= 0 && (L.feats || []).some(f => f - P.x > 0 && f - P.x < 700);
 let hintOn = null, hintT = 0;
 function hintTick() {
   if (demo || !L || L.hub) return; if (hintOn) { hintT -= 0.1; if (hintT <= 0) { show('hint', false); hintOn = null; } return; }
@@ -914,6 +927,7 @@ function drawObs(o) {
 
 /* ================= drawing: world ================= */
 function ridge(x, s) { return Math.sin(x * 0.0021 + s) * 0.5 + Math.sin(x * 0.0057 + s * 2) * 0.3 + Math.sin(x * 0.013 + s * 3) * 0.2; }
+const hexA = (h, a) => { const n = parseInt(h.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
 function drawBackground(VW) {
   const Z = L.Z, t = P.t;
   if (L.hub) { const cx = VW * 0.62 - cam.x * 0.03 + 60, top = 70;
@@ -925,6 +939,7 @@ function drawBackground(VW) {
     g.fillStyle = col; g.beginPath(); g.moveTo(0, 540);
     for (let sx = 0; sx <= VW + 20; sx += 20) { const wx = sx + cam.x * p; g.lineTo(sx, base - amp * ridge(wx, s) - (Z.key === 5 && p > 0.1 ? 140 * Math.exp(-Math.pow(((wx % 3000) - 1500) / 260, 2)) : 0)); }
     g.lineTo(VW + 20, 540); g.closePath(); g.fill();
+    if (!L.hub) { const hz = g.createLinearGradient(0, base - amp * 0.5, 0, base + 150); hz.addColorStop(0, hexA(Z.sky[1], 0)); hz.addColorStop(1, hexA(Z.sky[1], p < 0.1 ? 0.6 : 0.4)); g.fillStyle = hz; g.fillRect(0, base - amp * 0.5, VW, 540); } /* haze: the farther the ridge, the more it fades into the sky */
   }
   if (Z.key === 2) { /* floodwater fills the valley, and the ark rides it */
     const wy = 400 + Math.sin(t * 0.8) * 4, wg = g.createLinearGradient(0, wy, 0, 540); wg.addColorStop(0, '#5f86a8'); wg.addColorStop(1, '#2c4e6e'); g.fillStyle = wg; g.fillRect(0, wy, VW, 540 - wy);
@@ -1379,7 +1394,7 @@ function startStage(ci, si, skipBefore) {
   const st = CH[ci].stages[si], bk = 'b' + ci + '-' + si;
   const go = () => {
     ['title', 'fail', 'results', 'pause', 'chapterCard', 'ending'].forEach(i => show(i, false)); hideHub();
-    demo = false; buildLevel(ci, si); P.maxH = settings.battery; P.hearts = P.maxH; respawn(true); camSnap(); state = 'play'; L.rec = []; L.gT = 0; L.ghost = store.get('hourstone_ghost_' + ci + '-' + si, null); $('ghostN').textContent = '';
+    demo = false; buildLevel(ci, si); P.maxH = settings.battery; P.hearts = P.maxH; respawn(true); camSnap(); state = 'play'; L.rec = []; L.gT = 0; L.ghost = store.get('hourstone_ghost2_' + ci + '-' + si, null); $('ghostN').textContent = '';
     show('hud', true); $('hud').classList.remove('free'); show('touch', isTouch); show('chase', !!L.yeti); $('tJ').textContent = 'Jump';
     $('hudEra').textContent = 'Tape ' + (ci + 1) + ', ' + CH[ci].era; $('hudStage').textContent = st.name; $('chaseLbl').textContent = L.lava ? 'LAVA' : 'YETI'; hudT = 1;
   };
@@ -1412,7 +1427,7 @@ function finishStage() {
   const nb = { score: prev ? prev.score : 0, rank: prev ? prev.rank : rank, time: newBest ? L.time : prev.time, medal: top };
   if (!prev || L.score > prev.score) { nb.score = L.score; nb.rank = rank; }
   save.best[key] = nb; save.bank += gain;
-  if (newBest && L.rec && L.rec.length) store.set('hourstone_ghost_' + key, L.rec); /* the best run becomes the ghost you race next time */
+  if (newBest && L.rec && L.rec.length) store.set('hourstone_ghost2_' + key, L.rec); /* the best run becomes the ghost you race next time */
   const find = rollFind(RW[med], L.ci), allF = L.finds.concat(find), newF = allF.filter(f => f.isNew);
   const last = L.si === CH[L.ci].stages.length - 1; persist();
   $('resTitle').textContent = L.S.name; $('rank').textContent = rank; $('resCap').textContent = 'Frame grab, ' + fmt(L.time) + '. Tape ' + (L.ci + 1) + ', ' + L.C.era + '.';
