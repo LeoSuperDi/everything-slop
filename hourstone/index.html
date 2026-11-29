@@ -544,7 +544,7 @@ function buildLevel(ci, si, free) { /* free ride: si only picks the light (day, 
     dino: { p: 0.18, make: () => { const x0 = X(); seg(1500, () => STEP * 0.18); for (let x = Math.max(x0 + 350, safeX); x < X() - 300; x += 380 + R() * 120) obs.push(makeObs('meteor', x, R)); } }, /* a meteor shower */
     volcano: { p: 0.1, make: moguls }
   };
-  const placeObs = (x0, x1) => { for (let x = Math.max(x0 + 320, safeX); x < x1 - 260; x += (Z.key === 3 ? 900 : 640) + R() * 640) /* far enough apart that one jump never lands on the next obstacle */ if (R() < (0.42 + diff * 0.35) * (style === 'flow' ? 0.7 : style === 'chase' ? 1.15 : 1)) obs.push(makeObs(Z.obs[Math.floor(R() * Z.obs.length)], x, R)); };
+  const placeObs = (x0, x1) => { for (let x = Math.max(x0 + 320, safeX); x < x1 - 260; x += (Z.key === 3 ? 900 : 640) + R() * 640) /* far enough apart that one jump never lands on the next obstacle */ if (R() < (0.42 + diff * 0.35) * (style === 'flow' ? 0.7 : style === 'chase' ? 1.15 : 1) * (0.75 + 0.5 * clamp(x / S.len, 0, 1))) /* the stage builds toward the finish */ obs.push(makeObs(Z.obs[Math.floor(R() * Z.obs.length)], x, R)); };
   const placeShards = (x0, x1) => { if (x1 - x0 > 600) cand.push({ x: x0 + 150 + R() * (x1 - x0 - 450), dy: -34 }); };
   const kickPiece = gapOk => {
     seg(280, () => STEP * 0.22);
@@ -560,9 +560,9 @@ function buildLevel(ci, si, free) { /* free ride: si only picks the light (day, 
     const x0 = X(), r0 = R(), r = style === 'flow' ? r0 * 0.8 : style === 'tech' ? 0.3 + r0 * 0.7 : r0;
     if (X() - lastCp > 5200) { cps.push(X() + 60); lastCp = X(); seg(300, () => STEP * 0.12); continue; }
     const feat = FEAT[C.zone];
-    if (!introDone && style === 'flow' && !free && feat && X() > 2600) { introDone = true; seg(400, () => STEP * 0.12); feats.push(X()); feat.make(); continue; } /* stage 1 shows off the era's feature early, on open ground */
+    if (!introDone && style === 'flow' && !free && feat && X() > 2600) { introDone = true; seg(400, () => STEP * 0.12); feats.push(X()); feat.make(); safeX = Math.max(safeX, X() + 700); continue; } /* stage 1 shows off the era's feature early, on open ground */
     if (!parkX && !Z.ceiling && (style === 'tech' || free) && X() > S.len * 0.45) { seg(300, () => STEP * 0.14); parkX = X(); for (let k = 0; k < 3; k++) kickPiece(false); continue; } /* a kicker park: three in a row to chain flips */
-    if (feat && R() < feat.p * (style === 'tech' ? 1.8 : style === 'flow' ? 0.7 : 1)) { feats.push(X()); feat.make(); continue; }
+    if (feat && R() < feat.p * (style === 'tech' ? 1.8 : style === 'flow' ? 0.7 : 1)) { feats.push(X()); feat.make(); safeX = Math.max(safeX, X() + 700); continue; } /* a breather after every set piece */
     if (r < 0.32) { const len = 900 + R() * 1300, gr = 0.16 + R() * (0.16 + diff * 0.12); seg(len, () => STEP * gr); placeObs(x0, X()); placeShards(x0, X()); }
     else if (r < 0.56) kickPiece(true);
     else if (r < 0.66) { seg(220, () => STEP * 0.14); put(80 + R() * 70, false); seg(460, () => STEP * 0.45); seg(300, () => STEP * 0.2); safeX = X() + 1400; }
@@ -620,9 +620,10 @@ function jump() { P.fromJump = true; P.jumpT = P.t; P.sq = -0.22; P.sqv = 0; P.g
 function airTricks() {
   const flips = Math.min(4, Math.floor((Math.abs(P.trick) + 1.7) / TAU)) /* a flip counts from about 4.9 of its 6.3 radians */, grab = P.grabT > 0.25;
   if (flips || grab) {
-    const name = (flips ? (flips > 1 ? (['', '', 'Double ', 'Triple ', 'Quadruple '][flips]) : '') + (flips > 1 ? (P.trick > 0 ? 'front flip' : 'back flip') : (P.trick > 0 ? 'Front flip' : 'Back flip')) : '') + (flips && grab ? ' + ' : '') + (grab ? 'Grab' : '');
+    const gn = !grab ? '' : P.grabT >= 1.0 ? 'Japan grab' : flips ? (P.trick > 0 ? 'Nose grab' : 'Tail grab') : P.grabT >= 0.55 ? 'Mute grab' : 'Safety grab'; /* the grab's name depends on how you do it */
+    const name = (flips ? (flips > 1 ? (['', '', 'Double ', 'Triple ', 'Quadruple '][flips]) : '') + (flips > 1 ? (P.trick > 0 ? 'front flip' : 'back flip') : (P.trick > 0 ? 'Front flip' : 'Back flip')) : '') + (flips && grab ? ' + ' + gn.toLowerCase() : gn);
     const clean = flips > 0 && P.clean; if (clean) { P.s = Math.min(MAXB, P.s + 60); burst(P.x, P.y - 10, 12, '#8fe6ff'); }
-    registerTrick(name, Math.round(flips * 500 * (1 + 0.35 * (flips - 1))) + (grab ? Math.round(P.grabT * 300) : 0), { flips, grab, clean });
+    registerTrick(name, Math.round(flips * 500 * (1 + 0.35 * (flips - 1))) + (grab ? Math.round(P.grabT * 300) + (P.grabT >= 1.0 ? 200 : 0) : 0), { flips, grab, clean });
     if (flips >= 4) { popup(P.x, P.y - 150, 'Huge!', '#ff7ad9'); shake = 0.5; [523, 784, 1047, 1568].forEach((q, i) => tone(q, 0.2, 'triangle', 0.05, 0, AU.ac && AU.ac.currentTime + i * 0.06)); }
     P.s = Math.min(MAXB, P.s + 90 * flips + (grab ? 40 : 0)); sfx.trick();
     if (flips && !demo && L.finds && state === 'play') {
@@ -1445,7 +1446,7 @@ function startStage(ci, si, skipBefore) {
   const st = CH[ci].stages[si], bk = 'b' + ci + '-' + si;
   const go = () => {
     ['title', 'fail', 'results', 'pause', 'chapterCard', 'ending'].forEach(i => show(i, false)); hideHub();
-    demo = false; buildLevel(ci, si); P.maxH = settings.battery; P.hearts = P.maxH; respawn(true); camSnap(); state = 'play'; L.rec = []; L.gT = 0; L.ghost = store.get('hourstone_ghost2_' + ci + '-' + si, null); $('ghostN').textContent = '';
+    demo = false; buildLevel(ci, si); P.maxH = settings.battery; P.hearts = P.maxH; respawn(true); camSnap(); state = 'play'; L.rec = []; L.gT = 0; L.ghost = store.get('hourstone_ghost3_' + ci + '-' + si, null); $('ghostN').textContent = '';
     show('hud', true); $('hud').classList.remove('free'); show('touch', isTouch); show('chase', !!L.yeti); $('tJ').textContent = 'Jump';
     $('hudEra').textContent = 'Tape ' + (ci + 1) + ', ' + CH[ci].era; $('hudStage').textContent = st.name; $('chaseLbl').textContent = L.lava ? 'LAVA' : 'YETI'; hudT = 1;
   };
@@ -1478,7 +1479,7 @@ function finishStage() {
   const nb = { score: prev ? prev.score : 0, rank: prev ? prev.rank : rank, time: newBest ? L.time : prev.time, medal: top };
   if (!prev || L.score > prev.score) { nb.score = L.score; nb.rank = rank; }
   save.best[key] = nb; save.bank += gain;
-  if (newBest && L.rec && L.rec.length) store.set('hourstone_ghost2_' + key, L.rec); /* the best run becomes the ghost you race next time */
+  if (newBest && L.rec && L.rec.length) store.set('hourstone_ghost3_' + key, L.rec); /* the best run becomes the ghost you race next time */
   const find = rollFind(RW[med], L.ci), allF = L.finds.concat(find), newF = allF.filter(f => f.isNew);
   const last = L.si === CH[L.ci].stages.length - 1; persist();
   $('resTitle').textContent = L.S.name; $('rank').textContent = rank; $('resCap').textContent = 'Frame grab, ' + fmt(L.time) + '. Tape ' + (L.ci + 1) + ', ' + L.C.era + '.';
@@ -1726,7 +1727,7 @@ function hubAct() {
   else if (t.kind === 'shop') { if (save.told.dawa) openShop(); else { save.told.dawa = 1; persist(); hubDialog(DAWA_INTRO, openShop); } }
 }
 const WELCOME = [[J, "Arlo, you made it to Basecamp. Radio check: can you hear me?"], [A, "Loud and clear. Day 212. Still no yeti."], [J, "Every door here is a tape. Every stage has a gold, silver and bronze time, so come back and beat them whenever you like."], [T, "Left and right to walk, up at a door to go in. There are pinecones lying around camp, so look around."]];
-const JTIPS = [[J, "Fill a whole page of your sketchbook and Dawa will sew you a parka to match it."], [J, "Gold times need nearly top speed. Tuck on the flats and take every kicker."], [J, "Chase stages count for medals too. Don't brake. The yeti isn't going to slow down for you."], [J, "Dawa will trade you a yeti-fur parka for twelve pinecones. I've found two. Don't tell him."], [J, "Medals pay bonus shards, once per medal. Faster is always worth it."], [J, "Land flips! Every flip is a lucky roll for your album. Doubles and triples find the rare stuff."], [J, "Every trick charges your boost. Hold Shift to burn it. Mixing up your tricks charges it faster."]];
+const JTIPS = [[J, "Grabs have names. Try one during a front flip, one during a back flip, and one you hold for ages."], [J, "Fill a whole page of your sketchbook and Dawa will sew you a parka to match it."], [J, "Gold times need nearly top speed. Tuck on the flats and take every kicker."], [J, "Chase stages count for medals too. Don't brake. The yeti isn't going to slow down for you."], [J, "Dawa will trade you a yeti-fur parka for twelve pinecones. I've found two. Don't tell him."], [J, "Medals pay bonus shards, once per medal. Faster is always worth it."], [J, "Land flips! Every flip is a lucky roll for your album. Doubles and triples find the rare stuff."], [J, "Every trick charges your boost. Hold Shift to burn it. Mixing up your tricks charges it faster."]];
 const DAWA_INTRO = [['dawa', "Parkas by the door. Pay in shards, or bring me twelve pinecones for the fur one."], [A, "Twelve? Is that a lot?"], ['dawa', "Depends how well you look."]];
 
 /* panels */
