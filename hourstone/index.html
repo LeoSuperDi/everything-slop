@@ -78,6 +78,10 @@ kbd { font: 18px/1 var(--osd); padding: 1px 7px 0; border: 1px solid var(--line)
 .btn.go:hover { background: #ff6a4d; }
 .btn:disabled { opacity: .4; cursor: not-allowed; }
 .btn.danger { border-color: var(--rec); color: #ff8a70; }
+.ctl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 22px; margin: 2px 0 6px; }
+.ctl div { display: grid; grid-template-columns: 4.6em 1fr; gap: 10px; align-items: baseline; }
+.ctl kbd { justify-self: start; white-space: nowrap; } .ctl span { color: var(--dim); font-size: 16px; line-height: 1.35; }
+@media (max-width: 560px) { .ctl { grid-template-columns: 1fr; } }
 .btn.danger:hover { background: rgba(255, 74, 43, .14); }
 .row { display: flex; gap: 10px; flex-wrap: wrap; }
 .ov { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: max(20px, env(safe-area-inset-top, 0px)) max(20px, env(safe-area-inset-right, 0px)) max(20px, env(safe-area-inset-bottom, 0px)) max(20px, env(safe-area-inset-left, 0px)); }
@@ -355,7 +359,7 @@ body.need-rot #rotate { display: flex; }
 #callout.go { animation: callout 1.3s cubic-bezier(.2, 1.4, .4, 1) both; }
 #callout.big b { color: #ffcf3f; } #callout.big small { color: #fff; }
 @keyframes callout { 0% { opacity: 0; transform: translateX(-50%) scale(.5); } 15% { opacity: 1; transform: translateX(-50%) scale(1.08); } 25% { transform: translateX(-50%) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translateX(-50%) translateY(-18px); } }
-#hint { position: fixed; left: 50%; bottom: calc(max(26px, env(safe-area-inset-bottom, 0px)) + 120px); transform: translateX(-50%); padding: 12px 18px; border-radius: 4px; background: rgba(13, 15, 19, .82); border: 1px solid var(--line); font: 400 19px var(--body); pointer-events: none; white-space: nowrap; animation: hup .3s both; }
+#hint { position: fixed; left: 50%; bottom: calc(max(26px, env(safe-area-inset-bottom, 0px)) + 120px); transform: translateX(-50%); padding: 12px 18px; border-radius: 4px; background: rgba(13, 15, 19, .82); border: 1px solid var(--line); font: 400 19px var(--body); pointer-events: none; max-width: min(92vw, 660px); width: max-content; text-align: center; animation: hup .3s both; }
 @keyframes hup { from { transform: translate(-50%, 10px); opacity: 0; } to { transform: translate(-50%, 0); opacity: 1; } } /* keeps the centring: the shared fade-up ended on transform: none and pushed tips off to the right */
 @media (prefers-reduced-motion: reduce) { #callout.go { animation-duration: 1ms; opacity: 1; } }
 /* developer mode: backtick opens it */
@@ -429,7 +433,7 @@ body.need-rot #rotate { display: flex; }
 
 <div id="pause" class="ov dim hidden"><div class="panel wide">
   <h2>Paused</h2>
-  <p><kbd>Space</kbd> jump. <kbd>←</kbd> brake, <kbd>→</kbd> push. <kbd>↓</kbd> tuck for speed. In the air, hold <kbd>←</kbd> or <kbd>→</kbd> to flip and <kbd>↓</kbd> to grab. Chain tricks for a combo, and hold <kbd>Shift</kbd> to spend boost. <kbd>R</kbd> restarts the stage.</p>
+  <div class="ctl" id="pCtl"></div>
   <div class="row"><button class="btn go" id="pResume">Resume</button><button class="btn" id="pRestart">Restart</button><button class="btn" id="pSet">Settings</button><button class="btn" id="pQuit">Back to basecamp</button></div>
 </div></div>
 
@@ -623,10 +627,22 @@ function respawn(full) {
   if (L.yeti) { L.yeti.x = P.x + (L.yeti.friendly ? 380 : 520); L.yeti.s = L.chaseBase; L.yeti.air = 0; L.lostT = 0; }
   if (L.lava) L.lava.x = P.x - 1000;
 }
+const OBN = { log: 'a log', rock: 'a rock', stump: 'a stump', crate: 'a crate', sled: 'a sled', mammoth: 'a mammoth', drone: 'a drone', star: 'a star', snowball: 'a snowball', stalagmite: 'a stalagmite', bat: 'a bat', crystal: 'a crystal', icespike: 'an ice spike', meteor: 'a meteor', lavarock: 'a lava rock', ptero: 'a pterosaur', geyser: 'a geyser' };
+function crashTip(why) {
+  if (why === 'land') return 'Landed crooked. Let go of the flip a little earlier so the skis can level out.';
+  if (why === 'lava') return 'The lava caught up. Keep your speed: tuck on the flats and spend boost.';
+  if (why === 'fall') return 'Fell in. Jump just before the edge, or carry more speed.';
+  if (!why.startsWith('hit:')) return ''; const k = why.slice(4), n = OBN[k] || 'something';
+  if (k === 'meteor') return 'A meteor came down on you. When a crater glows red, jump it or slow down.';
+  if (k === 'bat' || k === 'ptero') return 'Jumped into ' + n + '. Stay on the snow and it passes right over you.';
+  if (k === 'geyser') return 'Caught by a geyser. Jump over it between bursts.';
+  return STOMP.has(k) ? 'Hit ' + n + '. Jump over it, or land right on top to stomp it.' : 'Hit ' + n + '. Those can\'t be stomped, so jump clear over.';
+}
+function crashExplain(why) { if (demo) return; const ck = 'c_' + why, tip = crashTip(why); if (tip && (save.told[ck] || 0) < 2) { save.told[ck] = (save.told[ck] || 0) + 1; toast(tip); } } /* say what went wrong and how to avoid it, twice per kind */
 function crash(why) {
   if (dev.god && !demo && state === 'play') { if (why === 'fall') { respawn(false); } return; } /* developer mode: can't crash */
   if (P.crash > 0 || (P.inv > 0 && why !== 'fall') || demo) { if (demo && why === 'fall') respawn(true); return; }
-  L.whys = (L.whys || []).concat(why); L.apex = null; buzz([50, 40, 70]); L.combo = 0; L.comboT = 0; P.crash = 1.1; P.hearts--; L.crashes++; P.spin = (Math.random() < 0.5 ? -1 : 1) * 9;
+  L.whys = (L.whys || []).concat(why); L.apex = null; buzz([50, 40, 70]); crashExplain(why); L.combo = 0; L.comboT = 0; P.crash = 1.1; P.hearts--; L.crashes++; P.spin = (Math.random() < 0.5 ? -1 : 1) * 9;
   shake = 1; hitStop = 0.09; burst(P.x, P.y - 16, 34, '#ffffff'); sfx.crash();
 }
 function jump() { P.fromJump = true; P.jumpT = P.t; P.sq = -0.22; P.sqv = 0; P.ground = false; P.vy = P.vy - JUMPV; P.coyote = 0; P.jumpBuf = 0; P.trick = 0; P.grabT = 0; sfx.jump(); burst(P.x, P.y, 8, L.Z.top); }
@@ -760,7 +776,7 @@ function stepPlayer(dt) {
     const gy = groundAt(P.x);
     if (!isNaN(gy) && P.y >= gy) { if (slopeAt(P.x) < 0.9) land(gy); } /* a cliff face is too steep to land on: keep falling to the snow below */
     else if (isNaN(gy) && P.vy > 0 && !P.caught) { for (let dx = 4; dx <= 30; dx += 2) { const gr = groundAt(P.x + dx); if (!isNaN(gr)) { if (P.y >= gr - 6 && P.y <= gr + 30) { P.x += dx + 1; P.caught = true; popup(P.x, gr - 60, 'Caught the edge!', '#8fe6ff'); land(gr); } break; } } } /* falling just short of the far rim catches it instead of dropping you in */
-    else if (P.y > baseAt(P.x) + 420) { P.hearts--; L.crashes++; sfx.crash(); shake = 1; if (P.hearts <= 0) { failStage('Battery dead', 'Arlo needs a breather. Try the stage again from the top.'); return; } respawn(false); popup(P.x, P.y - 80, 'Fell in!', '#ff5d3a'); }
+    else if (P.y > baseAt(P.x) + 420) { P.hearts--; L.crashes++; sfx.crash(); shake = 1; if (P.hearts <= 0) { failStage('Battery dead', 'Arlo needs a breather. Try the stage again from the top.'); return; } respawn(false); popup(P.x, P.y - 80, 'Fell in!', '#ff5d3a'); crashExplain('fall'); }
   }
   // obstacles
   const cy = P.y - 22 + (P.ground ? P.crouch * 6 : 0);
@@ -1954,6 +1970,8 @@ $('touch').addEventListener('pointerdown', e => { const id = tbAt(e.clientX, e.c
 addEventListener('pointermove', e => { if (!tp.has(e.pointerId)) return; const id = tbAt(e.clientX, e.clientY); if (id !== tp.get(e.pointerId)) { tp.set(e.pointerId, id); if (id) tPress(id); tSync(); } });
 { const up = e => { if (tp.delete(e.pointerId)) tSync(); }; addEventListener('pointerup', up); addEventListener('pointercancel', up); }
 document.body.classList.toggle('touch', isTouch);
+$('pCtl').innerHTML = (isTouch ? [['Jump', 'Jump. Hold it to go higher'], ['Push', 'Speed up. Front flip in the air'], ['Brake', 'Slow down. Back flip in the air'], ['Tuck', 'Faster on the flats. Grab in the air'], ['Boost', 'Spend the boost your tricks earn']]
+  : [['Space', 'Jump. Hold it to go higher'], ['→', 'Push. Front flip in the air'], ['←', 'Brake. Back flip in the air'], ['↓', 'Tuck for speed. Grab in the air'], ['Shift', 'Spend the boost your tricks earn'], ['R', 'Restart the stage']]).map(([k, t]) => `<div><kbd>${k}</kbd><span>${t}</span></div>`).join(''); /* short lines to scan, not a paragraph */
 $('game').addEventListener('pointerdown', () => { if (state === 'reel') reelTap(); }); /* tap anywhere to skip the spin or close the reel */
 function pause(on) { if (on && state === 'play') { state = 'paused'; show('pause', true); $('pResume').focus(); } else if (!on && state === 'paused') { state = 'play'; show('pause', false); } }
 $('bPause').onclick = () => pause(true); $('pResume').onclick = () => pause(false); $('pSet').onclick = () => openSettings(); $('bSet').onclick = () => openSettings(); $('bSet2').onclick = () => { if (state === 'hub') openSettings(); };
@@ -2020,6 +2038,6 @@ function frame(now) {
 }
 startTitle(); show('devInfo', dev.info);
 requestAnimationFrame(frame);
-window.__hs = { get P() { return P; }, get L() { return L; }, get state() { return state; }, startStage, finishStage, failStage, showEnding, startChapter, startTitle, dialog, startHub, startReel, endReel, openAlbum, openFinale, rollFind, ITEMS, END, albumCount, openTape, openShop, hubDialog, get save() { return save; }, parOf, medalOf, CONES, HUBX, enterFree, startFree, nextFree, get settings() { return settings; }, get touch() { return touch; }, makeObs, pause };
+window.__hs = { get P() { return P; }, get L() { return L; }, get state() { return state; }, startStage, finishStage, failStage, showEnding, startChapter, startTitle, dialog, startHub, startReel, endReel, openAlbum, openFinale, rollFind, ITEMS, END, albumCount, openTape, openShop, hubDialog, get save() { return save; }, parOf, medalOf, CONES, HUBX, enterFree, startFree, nextFree, get settings() { return settings; }, get touch() { return touch; }, makeObs, pause, crashFn: crash };
 })();
 </script>
