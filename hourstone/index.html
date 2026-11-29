@@ -589,7 +589,7 @@ function buildLevel(ci, si, free) { /* free ride: si only picks the light (day, 
   const decoOk = x => { const i = Math.floor(x / STEP); if (i < 4 || i > gy.length - 5) return false; for (let k = i - 5; k <= i + 5; k++) if (gap[k]) return false; if (Math.abs(gy[i + 3] - gy[i - 3]) / 60 > 0.55) return false; return !kickers.some(([a, b]) => x > a - 80 && x < b + 120); };
   for (let x = 200; x < X(); x += 90 + R() * 260) { const d = { x, s: 0.7 + R() * 0.7, v: R() }; if (decoOk(x)) deco.push(d); }
   L = { finds: [], recent: [], combo: 0, comboT: 0, maxCombo: 0, boost: 0, st: { doubles: 0, grabs: 0, boostT: 0, close: 0 }, ci, si, C, Z, S, gy, gap, obs, shards, kickers, cps, deco, finish, n: gy.length, cp: cps[0], time: 0, score: 0, got: 0, tricks: 0, crashes: 0, lostT: 0 };
-  L.free = !!free; L.feats = feats; L.parkX = parkX;
+  L.free = !!free; L.feats = feats; L.parkX = parkX; L.night = !!free && si === 2;
   if (S.kind === 'chase' || S.kind === 'escape') L.yeti = { x: 900, y: 0, s: 400, ph: 0, air: 0, vy: 0, friendly: S.kind === 'escape' };
   if (S.kind === 'escape') L.lava = { x: -900, s: 430 };
   L.chaseBase = 560 + ci * 18;
@@ -1180,8 +1180,10 @@ function render(dt) {
   for (const o of L.obs) if (o.x > cam.x - 120 && o.x < cam.x + VW + 120) drawObs(o);
   if (L.yeti) drawYeti(L.yeti.x, L.yeti.y, L.yeti.ph, L.yeti.s > 40, 1, L.ci > 0 || L.si === 2, { air: L.yeti.air > 0 || L.yeti.throwT > 0, look: L.yeti.look, roar: L.yeti.roarT > 0, wave: (L.yeti.friendly && L.yeti.look) || L.yeti.impT > 0 });
   if (L.ghost && !L.hub && !demo) { const gd = L.ghost, k = Math.min(gd.length / 3 - 2, Math.floor(L.time * 10)), f = L.time * 10 - k; if (k >= 0) { const i = k * 3, gx = gd[i] + (gd[i + 3] - gd[i]) * f, gyy = gd[i + 1] + (gd[i + 4] - gd[i + 1]) * f; g.globalAlpha = 0.32; drawArlo(gx, gyy, gd[i + 2], 0.3, false, P.t, false, 1); g.globalAlpha = 1; } } /* your best run, see-through */
+  if (L.night && !L.hub) { g.fillStyle = 'rgba(8,12,34,.36)'; g.fillRect(cam.x - 60, cam.y - 60, VW + 120, 680); } /* night in free ride: the slope goes dark around Arlo */
   if (L.hub) { WALK = P.walkT || 0; g.save(); g.translate(P.x, 0); g.scale(P.face || 1, 1); g.translate(-P.x, 0); drawArlo(P.x, P.y, P.rot * (P.face || 1), 0.1, false, P.t, false, 1); g.restore(); WALK = null; }
   else if (!(P.inv > 0 && Math.floor(P.inv * 12) % 2)) { const q = settings.motion ? (P.sq || 0) : 0; g.save(); g.translate(P.x, P.y); g.rotate(P.rot); g.scale(1 + q * 0.8, 1 - q); g.rotate(-P.rot); g.translate(-P.x, -P.y); drawArlo(P.x, P.y, P.rot, P.crouch, !P.ground && P.crash <= 0, P.t, P.grabT > 0.05 && !P.ground, 1); g.restore(); }
+  if (L.night && !L.hub && P.crash <= 0) { const hx = P.x + 8, hy = P.y - 50, ang = P.ground ? slopeAt(P.x + 40) + 0.12 : P.rot + 0.12, gr = g.createRadialGradient(hx, hy, 6, hx, hy, 300); gr.addColorStop(0, 'rgba(255,236,170,.42)'); gr.addColorStop(1, 'rgba(255,236,170,0)'); g.save(); g.globalCompositeOperation = 'lighter'; g.fillStyle = gr; g.beginPath(); g.moveTo(hx, hy); g.arc(hx, hy, 300, ang - 0.32, ang + 0.32); g.closePath(); g.fill(); g.restore(); } /* Arlo's headlamp lights the snow ahead */
   for (const p of parts) { g.globalAlpha = clamp(p.life * 2, 0, 1); g.fillStyle = p.col; g.beginPath(); g.arc(p.x, p.y, p.r, 0, TAU); g.fill(); }
   g.globalAlpha = 1;
   drawLava(VW);
