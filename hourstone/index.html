@@ -233,6 +233,19 @@ body.touch #hubPrompt { bottom: 130px; }
 .note canvas { width: 100%; aspect-ratio: 4 / 3; background: #fbf8ef; padding: 5px 5px 4px; box-sizing: border-box; box-shadow: 0 1px 3px rgba(40, 30, 10, .3); }
 .note::before { content: ""; position: absolute; top: -8px; left: 50%; width: 44px; height: 14px; margin-left: -22px; background: rgba(240, 220, 140, .65); transform: rotate(calc(var(--r, 0deg) * -2)); }
 .note b { font: italic 400 14px/1.15 Georgia, serif; text-align: center; color: #2b2a33; }
+.note.can { cursor: pointer; border-radius: 3px; }
+.note.can:hover canvas, .note.can:focus-visible canvas { box-shadow: 0 3px 10px rgba(40, 30, 10, .35); }
+.panel.paper { position: relative; }
+.panel.peeking { overflow: hidden; } /* on phones the panel itself scrolls: pin it while the closer look is open */
+.peek { position: absolute; inset: 0; z-index: 2; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 26px; align-items: center; padding: 32px; background: #ede5d1 repeating-linear-gradient(transparent 0 29px, rgba(60, 100, 160, .16) 29px 30px); border-radius: 3px; }
+.peek figure { margin: 0; transform: rotate(-1.5deg); }
+.peek canvas { width: 100%; aspect-ratio: 4 / 3; background: #fbf8ef; padding: 8px; box-sizing: border-box; box-shadow: 0 2px 8px rgba(40, 30, 10, .3); }
+.peek .pk { display: grid; gap: 10px; justify-items: start; }
+.peek .q0 { color: #7a7466; } .peek .q1 { color: #2f7a4a; } .peek .q2 { color: #2f5e9c; } .peek .q3 { color: #a8740a; } .peek .q4 { color: #b8338f; }
+.peek b { font: italic 400 30px/1.1 Georgia, serif; color: #2b2a33; }
+.peek small { font: italic 400 16px Georgia, serif; }
+.panel.paper .peek p { margin: 0; font-size: 20px; line-height: 1.45; color: #2b2a33; }
+@media (max-width: 700px) { .peek { grid-template-columns: 1fr; align-content: center; gap: 14px; padding: 20px; } .peek b { font-size: 24px; } .panel.paper .peek p { font-size: 17px; } }
 .note small { font: italic 400 13px Georgia, serif; color: #5a5248; }
 .note .q4 { color: #b8338f; } .note .pc { color: #5a5248; font-size: 12.5px; } .odt { width: 100%; border-collapse: collapse; font: italic 14px/1.3 Georgia, serif; color: #5a5446; font-variant-numeric: tabular-nums; } .odt th, .odt td { padding: 3px 6px; text-align: right; font-weight: 400; white-space: nowrap; } .odt th:first-child { text-align: left; padding-left: 0; } .odt tr:first-child th { font-size: 12px; color: #8a8476; } 
 .note .q0 { color: #7a7466; } .note .q1 { color: #2f7a4a; } .note .q2 { color: #2f5e9c; } .note .q3 { color: #a8740a; }
@@ -1499,6 +1512,7 @@ const ITEMS = [
   [5, 'Fire salamander', 0, 'paw'], [5, 'Ember moth', 0, 'wing'], [5, 'Obsidian flake', 1, 'gem'], [5, 'Pterosaur', 2, 'wing'], [5, 'Oru\u2019s first shard', 3, 'gem'],
   [0, 'Ghost of the north woods', 4, 'star'], [1, 'The first painting of Oru', 4, 'star'], [2, 'The first rainbow', 4, 'star'], [3, 'A footprint in the ice', 4, 'star'], [4, 'A piece of the meteor', 4, 'gem'], [5, 'The first snowflake', 4, 'star']
 ].map(([zone, name, r, gl]) => ({ zone, name, r, gl }));
+const NOTES = ["Followed me for a whole mile. I think it wanted my sandwich.", "Turned its head all the way round to judge my skiing.", "Bigger than our car. It didn't move. I did.", "Ear tufts! Gone before I could blink. Lucky I was already drawing.", "Dad always said a white stag lived up here. Nobody believed him about that either.", "About four hundred of them. I said hello and the cave said it back.", "Someone pressed their hand here ten thousand years ago. Mine fits inside it.", "Asleep and snoring like a truck. I tiptoed. On skis.", "No mane. Still very much a lion. Still very much looking at me.", "It hums when you get close. My camera battery went up a bar.", "The dove dropped it right on my head. I'm taking that as a good sign.", "Flew three laps round the ark, then came back to tell everyone. Show-off.", "One looked at me, then the other one did. They do everything together.", "Still warm. Somebody keeps a light on for the animals.", "They have to duck to get through the door. Both of them. Every time.", "White on white on white. I only found it because it sneezed.", "A white bird that lives where nothing else does. Very brave or very lost.", "Like a normal rhino wearing a big coat, and grumpy about it.", "It tried to steal my scarf with its trunk. We're friends now.", "Those teeth are not for chewing. I drew this one from very far away.", "A fern pressed into stone, right next to a real fern. Before and after.", "Warm and wobbling. I put it back very carefully and skied away very fast.", "Smaller than in the movies. Faster than in the movies.", "Three horns and a frill like a dinner plate. It was eating a whole bush.", "Tiny arms. Enormous everything else. I did not stop to draw this one.", "Walked out of the embers like it was getting out of a bath.", "Wings like little coals. It landed on my goggles to warm up.", "Black glass from the volcano. Sharp enough to cut paper, so I keep it away from this book.", "Wings as wide as a bus. It rode the hot air without flapping once.", "The very first piece of the hourstone, cooling on the rock. It hums like the crystal did.", "A shape between the trees, watching me. When I looked up there was only snow. Probably.", "A tall white shape with a glowing stone, painted in red earth. They saw him too.", "The rain stopped and the whole sky did this. I forgot to ski.", "Huge, with four toes. The same shape as the one in Dad's old photo.", "Still glowing. The sky has been on fire all day.", "It landed on my glove and didn't melt. Everything starts here."]; /* Arlo's line under each drawing, in the same order as ITEMS */
 const GLYPH = {
   paw: '<ellipse cx="24" cy="32" rx="10" ry="8"/><circle cx="12" cy="22" r="4.5"/><circle cx="20" cy="14" r="4.5"/><circle cx="29" cy="14" r="4.5"/><circle cx="37" cy="22" r="4.5"/>',
   wing: '<path d="M6 30C14 10 34 8 42 14C34 16 30 22 28 34C22 28 14 28 6 30Z"/>',
@@ -1601,13 +1615,20 @@ function doodle(cv, idx, found) {
   ];
   F[idx](); if (!found) { k.globalAlpha = 1; k.fillStyle = 'rgba(90,84,70,.7)'; k.font = 'italic 40px Georgia, serif'; k.textAlign = 'center'; k.fillText('?', 60, 58); }
 }
+function openPeek(i) { /* a closer look at one drawing, with Arlo's note */
+  closePeek(); const box = $('hpBox'); box.dataset.st = box.scrollTop; box.scrollTop = 0; box.classList.add('peeking'); const it = ITEMS[i], n = save.album[i] || 1, d = document.createElement('div'); d.className = 'peek'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', it.name);
+  d.innerHTML = `<figure><canvas width="480" height="360"></canvas></figure><div class="pk"><b>${it.name}</b><small class="q${it.r}">${RARITY[it.r].toLowerCase()}, spotted ${n === 1 ? 'once' : n === 2 ? 'twice' : n + ' times'}</small><p>${NOTES[i]}</p><button class="btn" id="peekBack">Back to the book</button></div>`;
+  $('hpBox').appendChild(d); doodle(d.querySelector('canvas'), i, true); d.onclick = e => { if (e.target === d || e.target.id === 'peekBack') closePeek(i); }; $('peekBack').focus(); sfx.blip();
+}
+function closePeek(i) { const d = document.querySelector('#hpBox .peek'); if (!d) return false; d.remove(); const box = $('hpBox'); box.classList.remove('peeking'); box.scrollTop = +box.dataset.st || 0; const n = i != null && document.querySelector(`#hpBox .note[data-n="${i}"]`); if (n) n.focus(); return true; }
 function openAlbum() {
   const rot = i => ((hash(i + 3) - 0.5) * 5).toFixed(1) + 'deg';
   const zones = CH.map((C, z) => `<section><h3>${C.title}<small>${pageDone(z) ? 'Page full, parka earned' : pageN(z) + ' of ' + ITEMS.filter(it => it.zone === z).length}</small></h3><div class="notes">${ITEMS.map((it, i) => ({ it, i })).filter(o => o.it.zone === z).map(({ it, i }) => save.album[i]
-    ? `<div class="note" style="--r:${rot(i)}"><canvas width="240" height="180" data-i="${i}" data-f="1"></canvas><b>${it.name}</b><small class="q${it.r}">${RARITY[it.r].toLowerCase()}${save.album[i] > 1 ? ', \u00d7' + save.album[i] : ''}</small><small class="pc">${pct(itemOdds(i))} a flip</small></div>`
+    ? `<div class="note can" role="button" tabindex="0" aria-label="${it.name}: read Arlo's note" data-n="${i}" style="--r:${rot(i)}"><canvas width="240" height="180" data-i="${i}" data-f="1"></canvas><b>${it.name}</b><small class="q${it.r}">${RARITY[it.r].toLowerCase()}${save.album[i] > 1 ? ', \u00d7' + save.album[i] : ''}</small><small class="pc">${pct(itemOdds(i))} a flip</small></div>`
     : `<div class="note no"><canvas width="240" height="180" data-i="${i}"></canvas><b>Not spotted yet</b><small>${RARITY[it.r].toLowerCase()}</small><small class="pc">${pct(itemOdds(i))} a flip</small></div>`).join('')}</div></section>`).join('');
-  panel(`<div class="top"><h2>Arlo’s sketchbook</h2><span class="cnt">${albumCount()} of ${ITEMS.length} drawn</span></div><p>Everything I’ve spotted while chasing him. Landing flips helps: the bigger the flip, the rarer the find. Spares turn into shards, and a full page gets a parka from Dawa.</p><table class="odt"><tr><th></th>${RARITY.map(r => `<th>${r.toLowerCase()}</th>`).join('')}</tr>${[1, 2, 3, 4].map(n => { const o = findOdds(n, false); return `<tr><th>${['One flip', 'Double flip', 'Triple flip', 'Quadruple flip'][n - 1]}</th>${o.r.map(p => `<td>${pct(p)}</td>`).join('')}</tr>`; }).join('')}</table><div class="book">${zones}</div><div class="row"><button class="btn" id="hpClose">Close the book</button></div>`, 'paper');
+  panel(`<div class="top"><h2>Arlo’s sketchbook</h2><span class="cnt">${albumCount()} of ${ITEMS.length} drawn</span></div><p>Everything I’ve spotted while chasing him. Landing flips helps: the bigger the flip, the rarer the find. Spares turn into shards, and a full page gets a parka from Dawa. Open a drawing to read what I wrote.</p><table class="odt"><tr><th></th>${RARITY.map(r => `<th>${r.toLowerCase()}</th>`).join('')}</tr>${[1, 2, 3, 4].map(n => { const o = findOdds(n, false); return `<tr><th>${['One flip', 'Double flip', 'Triple flip', 'Quadruple flip'][n - 1]}</th>${o.r.map(p => `<td>${pct(p)}</td>`).join('')}</tr>`; }).join('')}</table><div class="book">${zones}</div><div class="row"><button class="btn" id="hpClose">Close the book</button></div>`, 'paper');
   $('hpBox').querySelectorAll('canvas[data-i]').forEach(c => doodle(c, +c.dataset.i, !!c.dataset.f));
+  $('hpBox').querySelectorAll('.note.can').forEach(n => { n.onclick = () => openPeek(+n.dataset.n); n.onkeydown = e => { if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); openPeek(+n.dataset.n); } }; });
 }
 
 /* ================= the find reel: time stops after a landed flip ================= */
@@ -1824,7 +1845,7 @@ addEventListener('keydown', e => {
   if (state === 'reel' && ['Space', 'Enter'].includes(e.code) && $('reelTrack').querySelector('.hit')) { endReel(); return; }
   if (state === 'hub' && e.code === 'KeyI') openAlbum();
   if (state === 'hub' && ['ArrowUp', 'KeyW', 'Enter', 'KeyE', 'Space'].includes(e.code)) hubAct();
-  else if (state === 'panel' && e.code === 'Escape') closePanel();
+  else if (state === 'panel' && e.code === 'Escape') { if (!closePeek()) closePanel(); }
   if (state === 'play' && e.code === 'KeyR') { if (L.free) startFree(L.ci); else startStage(L.ci, L.si, true); return; } /* quick restart */
   if (state === 'play') { if (['Space', 'ArrowUp', 'KeyW', 'KeyZ'].includes(e.code)) P.jumpBuf = 0.14; if (e.code === 'KeyP' || e.code === 'Escape') pause(true); }
   else if (state === 'paused' && (e.code === 'KeyP' || e.code === 'Escape')) pause(false);
