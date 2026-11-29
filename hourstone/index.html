@@ -165,6 +165,7 @@ kbd { font: 18px/1 var(--osd); padding: 1px 7px 0; border: 1px solid var(--line)
 body.touch #hubPrompt { bottom: 130px; }
 .panel.wide { width: min(600px, 100%); }
 /* settings: a camcorder setup menu, one row per option with arrows either side of the value */
+#settings, #ask { z-index: 45; } /* above whichever screen opened them */
 #setBox { gap: 0; }
 #setBox h2 { margin-bottom: 8px; }
 #setBox .sec { margin: 14px 0 2px; font: 700 15px var(--body); color: var(--dim); }
@@ -423,7 +424,7 @@ body.need-rot #rotate { display: flex; }
 <div id="fail" class="ov dim hidden"><div class="panel">
   <h2 id="failTitle">Battery dead</h2>
   <p id="failText">Arlo needs a breather. Try the stage again from the top.</p>
-  <div class="row"><button class="btn go" id="failRetry">Try again</button><button class="btn" id="failQuit">Back to basecamp</button></div>
+  <div class="row"><button class="btn go" id="failRetry">Try again</button><button class="btn hidden" id="failSet">Settings</button><button class="btn" id="failQuit">Back to basecamp</button></div>
 </div></div>
 
 <div id="pause" class="ov dim hidden"><div class="panel wide">
@@ -1786,7 +1787,7 @@ function hubAct() {
   else if (t.kind === 'shop') { if (save.told.dawa) openShop(); else { save.told.dawa = 1; persist(); hubDialog(DAWA_INTRO, openShop); } }
 }
 const WELCOME = [[J, "Arlo, you made it to Basecamp. Radio check: can you hear me?"], [A, "Loud and clear. Day 212. Still no yeti."], [J, "Every door here is a tape. Every stage has a gold, silver and bronze time, so come back and beat them whenever you like."], [T, "Left and right to walk, up at a door to go in. There are pinecones lying around camp, so look around."]];
-const JTIPS = [[J, "Grabs have names. Try one during a front flip, one during a back flip, and one you hold for ages."], [J, "Fill a whole page of your sketchbook and Dawa will sew you a parka to match it."], [J, "Gold times need nearly top speed. Tuck on the flats and take every kicker."], [J, "Chase stages count for medals too. Don't brake. The yeti isn't going to slow down for you."], [J, "Dawa will trade you a yeti-fur parka for twelve pinecones. I've found two. Don't tell him."], [J, "Medals pay bonus shards, once per medal. Faster is always worth it."], [J, "Land flips! Every flip is a lucky roll for your sketchbook. Doubles and triples find the rare stuff."], [J, "Every trick charges your boost. Hold Shift to burn it. Mixing up your tricks charges it faster."]];
+const JTIPS = [[J, "Every tape door has a free ride at the bottom. No clock, no yeti, just snow."], [J, "If a stage keeps beating you, Settings has assists. A bigger battery, a slower game, chases that wait. Medals still count."], [J, "Grabs have names. Try one during a front flip, one during a back flip, and one you hold for ages."], [J, "Fill a whole page of your sketchbook and Dawa will sew you a parka to match it."], [J, "Gold times need nearly top speed. Tuck on the flats and take every kicker."], [J, "Chase stages count for medals too. Don't brake. The yeti isn't going to slow down for you."], [J, "Dawa will trade you a yeti-fur parka for twelve pinecones. I've found two. Don't tell him."], [J, "Medals pay bonus shards, once per medal. Faster is always worth it."], [J, "Land flips! Every flip is a lucky roll for your sketchbook. Doubles and triples find the rare stuff."], [J, "Every trick charges your boost. Hold Shift to burn it. Mixing up your tricks charges it faster."]];
 const DAWA_INTRO = [['dawa', "Parkas by the door. Pay in shards, or bring me twelve pinecones for the fur one."], [A, "Twelve? Is that a lot?"], ['dawa', "Depends how well you look."]];
 
 /* panels */
@@ -1821,7 +1822,8 @@ function openShop() {
     save.parka = id; persist(); openShop();
   });
 }
-function failStage(title, text) { if (state !== 'play') return; state = 'fail'; $('failTitle').textContent = title; $('failText').textContent = text; show('hud', false); show('touch', false); show('hint', false); hintOn = null; show('fail', true); $('failRetry').focus(); }
+const failN = {};
+function failStage(title, text) { if (state !== 'play') return; state = 'fail'; const fk = L.ci + '-' + L.si, n = failN[fk] = (failN[fk] || 0) + 1, assist = n >= 3 && settings.battery === 3 && !settings.nofail; $('failTitle').textContent = title; $('failText').textContent = text + (assist ? ' If this one keeps beating you, Settings has assists: a bigger battery, a slower game, and chases that wait.' : ''); show('failSet', assist); /* after a few tries, point at the assists */ show('hud', false); show('touch', false); show('hint', false); hintOn = null; show('fail', true); $('failRetry').focus(); }
 function fmtTC(t) { const p = n => (n < 10 ? '0' : '') + n; return p(Math.floor(t / 60)) + ':' + p(Math.floor(t % 60)) + ':' + p(Math.floor((t % 1) * 30)); }
 function fmtT(t) { return fmt(t) + '.' + Math.floor((t % 1) * 10); }
 function fmt(t) { const m = Math.floor(t / 60), s = Math.floor(t % 60); return m + ':' + (s < 10 ? '0' : '') + s; }
@@ -1882,7 +1884,7 @@ function openSettings() {
 }
 function closeSettings() {
   if (state !== 'settings') return; show('settings', false); state = setPrev;
-  if (state === 'paused') { show('pause', true); $('pSet').focus(); } else if (state === 'title') $('bSet').focus();
+  if (state === 'paused') { show('pause', true); $('pSet').focus(); } else if (state === 'title') $('bSet').focus(); else if (state === 'fail') $('failRetry').focus();
 }
 function settingsKey(e) { /* up and down move between rows, left and right change the value */
   if (e.code === 'Escape') { closeSettings(); return; }
@@ -1963,7 +1965,7 @@ $('bCont').onclick = () => { audioInit(); startHub(); }; $('bFree').onclick = ()
 $('resNext').onclick = () => nextAfterResults();
 $('resRetry').onclick = () => { show('results', false); startStage(L.ci, L.si, true); };
 $('resHub').onclick = () => startHub(L.ci);
-$('failRetry').onclick = () => { show('fail', false); startStage(L.ci, L.si, true); };
+$('failRetry').onclick = () => { show('fail', false); startStage(L.ci, L.si, true); }; $('failSet').onclick = () => openSettings();
 $('failQuit').onclick = () => startHub(L.ci);
 $('endTitle').onclick = () => { show('ending', false); startHub(CH.length - 1); };
 

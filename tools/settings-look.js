@@ -4,7 +4,7 @@ const OUT = process.env.OUT || '/tmp';
 (async () => {
   const b = await chromium.launch();
   for (const mobile of [false, true]) {
-    const ctx = await b.newContext(mobile ? { ...devices['iPhone 13'] } : { viewport: { width: 1280, height: 720 } });
+    const ctx = await b.newContext(mobile ? { ...devices['iPhone 13 landscape'] } : { viewport: { width: 1280, height: 720 } });
     const p = await ctx.newPage(); await routeFonts(p); const errs = []; p.on('pageerror', e => errs.push(e.message));
     await p.goto('file://' + path.resolve(__dirname, '../hourstone/index.html')); await p.waitForTimeout(600);
     const tag = mobile ? 'phone' : 'desk';
