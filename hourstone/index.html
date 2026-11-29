@@ -468,7 +468,7 @@ function makeObs(k, x, R) {
     case 'crate': o.w = 40; o.h = 36; break;
     case 'sled': o.w = 70; o.h = 22; break;
     case 'mammoth': o.w = 110; o.h = 78; o.vx = -45; break;
-    case 'icespike': o.w = 30; o.h = 46; break;
+    case 'icespike': o.w = 24; o.h = 32; break; /* low enough to clear with any jump */
     case 'drone': o.w = 34; o.h = 34; o.fly = 58; break;
     case 'star': o.w = 36; o.h = 36; break;
     case 'lavarock': o.w = 44; o.h = 32; break;
@@ -498,11 +498,11 @@ function buildLevel(ci, si) {
     forest: { p: 0.16, make: moguls },
     cave: { p: 0.14, make: () => { for (let k = 0; k < 3; k++) { seg(280, () => STEP * 0.12); put(34 + R() * 14, false); } seg(400, () => STEP * 0.16); safeX = X() + 600; } }, /* a staircase of little ledges */
     flood: { p: 0.24, make: () => { const x0 = X(), len = 1300 + R() * 700; seg(len, (t, i) => STEP * 0.16 + Math.sin(i * STEP / 560 * TAU) * 4.6); placeShards(x0, X()); } }, /* big swells to ride */
-    glacier: { p: 0.16, make: () => R() < 0.5 ? moguls() : (seg(900, () => STEP * 0.55), seg(500, () => STEP * 0.12)) }, /* moguls, or a steep ice chute */
+    glacier: { p: 0.16, make: () => R() < 0.5 ? moguls() : (seg(900, () => STEP * 0.55), seg(500, () => STEP * 0.12), safeX = X() + 1600) }, /* nothing right at the bottom of the chute */ /* moguls, or a steep ice chute */
     dino: { p: 0.18, make: () => { const x0 = X(); seg(1500, () => STEP * 0.18); for (let x = Math.max(x0 + 350, safeX); x < X() - 300; x += 380 + R() * 120) obs.push(makeObs('meteor', x, R)); } }, /* a meteor shower */
     volcano: { p: 0.1, make: moguls }
   };
-  const placeObs = (x0, x1) => { for (let x = Math.max(x0 + 320, safeX); x < x1 - 260; x += 640 + R() * 640) /* far enough apart that one jump never lands on the next obstacle */ if (R() < (0.42 + diff * 0.35) * (style === 'flow' ? 0.7 : style === 'chase' ? 1.15 : 1)) obs.push(makeObs(Z.obs[Math.floor(R() * Z.obs.length)], x, R)); };
+  const placeObs = (x0, x1) => { for (let x = Math.max(x0 + 320, safeX); x < x1 - 260; x += (Z.key === 3 ? 900 : 640) + R() * 640) /* far enough apart that one jump never lands on the next obstacle */ if (R() < (0.42 + diff * 0.35) * (style === 'flow' ? 0.7 : style === 'chase' ? 1.15 : 1)) obs.push(makeObs(Z.obs[Math.floor(R() * Z.obs.length)], x, R)); };
   const placeShards = (x0, x1) => { if (x1 - x0 > 600) cand.push({ x: x0 + 150 + R() * (x1 - x0 - 450), dy: -34 }); };
   seg(800, () => STEP * 0.07); cps.push(300);
   let lastCp = 0;
