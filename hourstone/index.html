@@ -983,6 +983,7 @@ function drawBackground(VW) {
     g.fillStyle = '#a9bbd9'; g.beginPath(); g.moveTo(cx - 760, 480); g.lineTo(cx - 180, 170); g.lineTo(cx, top); g.lineTo(cx + 210, 190); g.lineTo(cx + 780, 480); g.closePath(); g.fill();
     g.fillStyle = '#f4f8ff'; g.beginPath(); g.moveTo(cx - 118, 136); g.lineTo(cx, top); g.lineTo(cx + 120, 136); g.lineTo(cx + 80, 150); g.lineTo(cx + 40, 132); g.lineTo(cx, 156); g.lineTo(cx - 44, 134); g.lineTo(cx - 84, 152); g.closePath(); g.fill();
     const gl = 0.6 + 0.4 * Math.sin(t * 1.5), gr = g.createRadialGradient(cx, top, 2, cx, top, 60); gr.addColorStop(0, 'rgba(143,230,255,' + gl + ')'); gr.addColorStop(1, 'rgba(143,230,255,0)'); g.fillStyle = gr; g.beginPath(); g.arc(cx, top, 60, 0, TAU); g.fill(); }
+  if (L.night) { for (let k = 0; k < 70; k++) { const sx = ((hash(k * 3.1) * (VW + 400) - cam.x * 0.01) % (VW + 400) + VW + 400) % (VW + 400) - 200, sy = hash(k * 7.7) * 260, tw = 0.45 + 0.55 * Math.abs(Math.sin(t * (0.6 + hash(k) * 1.4) + k)); g.fillStyle = `rgba(255,255,240,${(tw * 0.8).toFixed(2)})`; g.fillRect(sx, sy, hash(k * 5.3) > 0.85 ? 2.5 : 1.6, hash(k * 5.3) > 0.85 ? 2.5 : 1.6); } } /* stars on night free rides */
   // far ridges
   for (const [p, col, base, amp, s] of [[0.05, Z.far2, 250, 70, 1], [0.12, Z.far, 320, 80, 4]]) {
     g.fillStyle = col; g.beginPath(); g.moveTo(0, 540);
