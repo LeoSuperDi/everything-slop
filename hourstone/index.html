@@ -1673,14 +1673,16 @@ function drawBlank(cv) {
   k.beginPath(); k.moveTo(52, 52); k.lineTo(68, 52); k.stroke(); k.beginPath(); k.moveTo(30, 76); k.lineTo(90, 76); k.stroke();
 }
 let slowT = 0, pendingReel = null;
+let reelSkip = () => {};
+function reelTap() { if ($('reelTrack').querySelector('.hit')) endReel(); else reelSkip(); }
 function startReel(f, odds, flips) {
   odds = odds || findOdds(flips || 1, false);
   state = 'reel'; document.body.classList.add('still'); const rl = $('reel'); rl.classList.remove('out'); show('reel', true);
   $('reelRes').innerHTML = '&nbsp;'; $('reelRes').classList.remove('show'); $('reelBurst').className = 'burst';
   const pool = ITEMS.map((it, i) => i).filter(i => ITEMS[i].zone === L.ci), N = 38, T = 31, tiles = [];
-  const pickTile = () => { const r = Math.random(); const want = r < 0.5 ? 0 : r < 0.75 ? 1 : r < 0.9 ? 2 : r < 0.97 ? 3 : 4; const c = pool.filter(i => ITEMS[i].r === want); return c[Math.floor(Math.random() * c.length)]; };
+  const rw = odds && odds.r ? odds.r : [55, 30, 12, 2.5, 0.5], rsum = rw.reduce((a, b) => a + b, 0);
+  const pickTile = () => { let r = Math.random() * rsum, want = 0; for (let k = 0; k < rw.length; k++) { r -= rw[k]; if (r < 0) { want = k; break; } } const c = pool.filter(i => ITEMS[i].r === want); return c[Math.floor(Math.random() * c.length)]; }; /* the cards that roll past follow the same odds as the find */
   for (let n = 0; n < N; n++) tiles.push(n === T ? (f ? f.i : -1) : pickTile());
-  if (f && f.it.r < 3) { const tease = pool.filter(i => ITEMS[i].r >= 3); tiles[T + 1] = tease[Math.floor(Math.random() * tease.length)]; } /* the near miss: something shiny sits right next to the stop */
   const tr = $('reelTrack'); tr.style.transition = 'none'; tr.style.transform = 'translateX(0px)';
   tr.innerHTML = tiles.map((id, n) => `<div class="tile${id < 0 ? '' : (n === T && f ? !f.isNew : save.album[id]) ? ' own' : ' new'}" data-r="${id < 0 ? '' : ITEMS[id].r}" style="--r:${((hash(n * 7 + 1) - 0.5) * 4).toFixed(1)}deg"><canvas width="224" height="168"></canvas><small>${id < 0 ? 'nothing' : ITEMS[id].name}</small><small class="tp">${pct(id < 0 ? odds.miss : odds.r[ITEMS[id].r] / ITEMS.filter(x => x.zone === ITEMS[id].zone && x.r === ITEMS[id].r).length)}</small></div>`).join('');
   tr.querySelectorAll('canvas').forEach((c, n) => tiles[n] < 0 ? drawBlank(c) : doodle(c, tiles[n], true));
@@ -1690,7 +1692,7 @@ function startReel(f, odds, flips) {
   let lastIdx = 0; const t0 = performance.now();
   const tick = () => { if (state !== 'reel') return; const x = new DOMMatrix(getComputedStyle(tr).transform).m41, idx = Math.floor((W / 2 - x) / step); if (idx !== lastIdx) { lastIdx = idx; tone(1100 + Math.min(600, (performance.now() - t0) / dur * 600), 0.025, 'square', 0.025); } if (performance.now() - t0 < dur) requestAnimationFrame(tick); };
   requestAnimationFrame(tick);
-  reelT = setTimeout(() => {
+  const reveal = () => {
     const hit = tr.children[T], r = f ? f.it.r : -1, col = r >= 0 ? RCOL[r] : '#9aa0aa';
     hit.style.setProperty('--hc', col); hit.classList.add('hit'); if (r >= 2) hit.classList.add('shine');
     const res = $('reelRes'); res.classList.add('show');
@@ -1703,7 +1705,9 @@ function startReel(f, odds, flips) {
     } else { res.textContent = (L.dry >= 2 ? 'Nothing this time. Your next flip is a sure find.' : 'Nothing this time. Land another flip.'); tone(300, 0.2, 'triangle', 0.04, 200); }
     if (f && f.page) setTimeout(() => sfx.clear(), 300);
     reelT = setTimeout(endReel, f ? (r >= 3 || f.page ? 2400 : 1200) : 700);
-  }, dur + 80);
+  };
+  reelT = setTimeout(reveal, dur + 80);
+  reelSkip = () => { if (tr.querySelector('.hit')) return; clearTimeout(reelT); tr.style.transition = 'none'; tr.style.transform = `translateX(${end}px)`; reveal(); }; /* jump or tap: straight to the result */
 }
 function endReel() {
   if (state !== 'reel') return; clearTimeout(reelT); reelT = null; state = 'reelOut';
@@ -1889,7 +1893,7 @@ addEventListener('keydown', e => {
   if (state === 'ask') { if (e.code === 'Escape') askClose(false); else if (e.code === 'Space' && document.activeElement && document.activeElement.tagName === 'BUTTON') document.activeElement.click(); return; }
   if (e.repeat) return;
   if (state === 'dialog' && ['Space', 'Enter', 'KeyZ', 'ArrowRight'].includes(e.code)) { advance(); return; }
-  if (state === 'reel' && ['Space', 'Enter'].includes(e.code) && $('reelTrack').querySelector('.hit')) { endReel(); return; }
+  if (state === 'reel' && ['Space', 'Enter', 'ArrowUp', 'KeyW', 'KeyZ'].includes(e.code)) { reelTap(); return; }
   if (state === 'hub' && e.code === 'KeyI') openAlbum();
   if (state === 'hub' && ['ArrowUp', 'KeyW', 'Enter', 'KeyE', 'Space'].includes(e.code)) hubAct();
   else if (state === 'panel' && e.code === 'Escape') { if (!closePeek()) closePanel(); }
@@ -1906,11 +1910,12 @@ $('dlg').addEventListener('click', () => advance()); $('dlgMore').textContent = 
 const tp = new Map(), TB = { tL: 'l', tR: 'r', tD: 'd', tB: 'b', tJ: 'j' }; /* each finger and the button under it: slide from one button to another and the new one presses */
 const tbAt = (x, y) => { const el = document.elementFromPoint(x, y), b = el && el.closest ? el.closest('#touch .tb') : null; return b ? b.id : null; };
 function tSync() { const on = new Set(tp.values()); for (const id in TB) { touch[TB[id]] = on.has(id); $(id).classList.toggle('on', on.has(id)); } }
-function tPress(id) { if (id !== 'tJ') return; if (state === 'play') P.jumpBuf = 0.14; else if (state === 'dialog') advance(); else if (state === 'hub') hubAct(); }
+function tPress(id) { if (id !== 'tJ') return; if (state === 'play') P.jumpBuf = 0.14; else if (state === 'reel') reelTap(); else if (state === 'dialog') advance(); else if (state === 'hub') hubAct(); }
 $('touch').addEventListener('pointerdown', e => { const id = tbAt(e.clientX, e.clientY); if (!id) return; e.preventDefault(); audioInit(); tp.set(e.pointerId, id); tPress(id); tSync(); });
 addEventListener('pointermove', e => { if (!tp.has(e.pointerId)) return; const id = tbAt(e.clientX, e.clientY); if (id !== tp.get(e.pointerId)) { tp.set(e.pointerId, id); if (id) tPress(id); tSync(); } });
 { const up = e => { if (tp.delete(e.pointerId)) tSync(); }; addEventListener('pointerup', up); addEventListener('pointercancel', up); }
 document.body.classList.toggle('touch', isTouch);
+$('game').addEventListener('pointerdown', () => { if (state === 'reel') reelTap(); }); /* tap anywhere to skip the spin or close the reel */
 function pause(on) { if (on && state === 'play') { state = 'paused'; show('pause', true); $('pResume').focus(); } else if (!on && state === 'paused') { state = 'play'; show('pause', false); } }
 $('bPause').onclick = () => pause(true); $('pResume').onclick = () => pause(false); $('pSet').onclick = () => openSettings(); $('bSet').onclick = () => openSettings(); $('bSet2').onclick = () => { if (state === 'hub') openSettings(); };
 $('pRestart').onclick = () => { show('pause', false); if (L.free) startFree(L.ci); else startStage(L.ci, L.si, true); };
