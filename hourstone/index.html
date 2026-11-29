@@ -159,6 +159,21 @@ kbd { font: 18px/1 var(--osd); padding: 1px 7px 0; border: 1px solid var(--line)
 #hubPrompt { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(max(26px, env(safe-area-inset-bottom, 0px)) + 20px); padding: 10px 16px; border: 1px solid var(--line); border-radius: 4px; background: rgba(13, 15, 19, .72); font: 400 17px var(--body); pointer-events: none; white-space: nowrap; }
 body.touch #hubPrompt { bottom: 130px; }
 .panel.wide { width: min(600px, 100%); }
+/* settings: a camcorder setup menu, one row per option with arrows either side of the value */
+#setBox { gap: 0; }
+#setBox h2 { margin-bottom: 8px; }
+#setBox .sec { margin: 14px 0 2px; font: 700 15px var(--body); color: var(--dim); }
+#setBox .sec small { font-weight: 400; }
+.set { display: grid; grid-template-columns: 1fr 38px 5.2em 38px; align-items: center; gap: 6px; padding: 5px 0; border-bottom: 1px solid var(--line); }
+.set .sl { font: 600 17px/1.2 var(--body); }
+.set .sl small { display: block; margin-top: 2px; font-weight: 400; font-size: 13px; color: var(--dim); }
+.set .sv { font: 25px/1 var(--osd); text-align: center; font-variant-numeric: tabular-nums; }
+.sa { position: relative; width: 38px; height: 38px; border: 1px solid var(--line); border-radius: 4px; background: transparent; }
+.sa::before { content: ""; position: absolute; left: 50%; top: 50%; width: 10px; height: 14px; margin: -7px 0 0 -5px; background: var(--paper); clip-path: polygon(100% 0, 0 50%, 100% 100%); }
+.sa.r::before { clip-path: polygon(0 0, 100% 50%, 0 100%); }
+.sa:hover:not(:disabled) { background: rgba(255, 255, 255, .08); }
+.sa:disabled { opacity: .25; cursor: default; }
+#setBox .row { margin-top: 18px; }
 .panel .top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .panel .bank { font: 700 18px var(--body); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .panel .bank.plain::before { display: none; }
@@ -333,14 +348,14 @@ body.still #game { transition: filter .3s; }
 <div id="title" class="ov"><div class="osd rec" id="titleOsd">REC 00:00:00</div><div class="wrap">
   <h1>Hourstone</h1>
   <p class="tag">Arlo Finch needs one photo of the yeti. He's about to chase it through 66 million years.</p>
-  <div class="menu"><button class="mi go" id="bPlay">New game</button><button class="mi" id="bCont">Continue</button></div>
+  <div class="menu"><button class="mi go" id="bPlay">New game</button><button class="mi" id="bCont">Continue</button><button class="mi" id="bSet">Settings</button></div>
   <p class="savenote" id="saveNote">Progress saves in this browser.</p>
   <p class="keys"><kbd>Space</kbd> jump &nbsp; <kbd>←</kbd> brake <kbd>→</kbd> push, or flip in the air &nbsp; <kbd>↓</kbd> tuck, or grab in the air &nbsp; <kbd>Shift</kbd> boost &nbsp; <kbd>P</kbd> pause</p>
 </div></div>
 
 <div id="hubHud" class="hidden">
   <div id="hhL"><div class="osd rec">Basecamp</div><small id="hhHint">Walk to a tape door to ski.</small></div>
-  <div id="hhR"><span class="md" id="hhMed">0 of 18</span><span class="cn" id="hhCone">0 of 12</span><span class="sh" id="hhBank">0</span><button class="tb2" id="bAlbum" aria-label="Open the sketchbook">SKETCHBOOK</button><button class="tb2" id="bMute2" aria-label="Sound on or off">SOUND</button><button class="tb2" id="bHubMenu" aria-label="Back to the title screen">MENU</button></div>
+  <div id="hhR"><span class="md" id="hhMed">0 of 18</span><span class="cn" id="hhCone">0 of 12</span><span class="sh" id="hhBank">0</span><button class="tb2" id="bAlbum" aria-label="Open the sketchbook">SKETCHBOOK</button><button class="tb2" id="bMute2" aria-label="Sound on or off">SOUND</button><button class="tb2" id="bSet2" aria-label="Settings">SETTINGS</button><button class="tb2" id="bHubMenu" aria-label="Back to the title screen">MENU</button></div>
 </div>
 <div id="hubPrompt" class="hidden"></div>
 <div id="callout" aria-live="polite"></div>
@@ -348,6 +363,7 @@ body.still #game { transition: filter .3s; }
 <div id="devPanel" class="ov dim hidden"><div class="panel wide" id="devBox"></div></div>
 <div id="hint" class="hidden"></div>
 <div id="hubPanel" class="ov dim hidden"><div class="panel wide" id="hpBox"></div></div>
+<div id="settings" class="ov dim hidden"><div class="panel wide" id="setBox" role="dialog" aria-label="Settings"></div></div>
 
 <div id="chapterCard" class="ov hidden"><div id="ccNum">TAPE 1</div><div id="ccEra">Today</div><div id="ccTitle">The North Woods</div></div>
 
@@ -371,10 +387,10 @@ body.still #game { transition: filter .3s; }
   <div class="row"><button class="btn go" id="failRetry">Try again</button><button class="btn" id="failQuit">Back to basecamp</button></div>
 </div></div>
 
-<div id="pause" class="ov dim hidden"><div class="panel">
+<div id="pause" class="ov dim hidden"><div class="panel wide">
   <h2>Paused</h2>
   <p><kbd>Space</kbd> jump. <kbd>←</kbd> brake, <kbd>→</kbd> push. <kbd>↓</kbd> tuck for speed. In the air, hold <kbd>←</kbd> or <kbd>→</kbd> to flip and <kbd>↓</kbd> to grab. Chain tricks for a combo, and hold <kbd>Shift</kbd> to spend boost. <kbd>R</kbd> restarts the stage.</p>
-  <div class="row"><button class="btn go" id="pResume">Resume</button><button class="btn" id="pRestart">Restart stage</button><button class="btn" id="pQuit">Back to basecamp</button></div>
+  <div class="row"><button class="btn go" id="pResume">Resume</button><button class="btn" id="pRestart">Restart</button><button class="btn" id="pSet">Settings</button><button class="btn" id="pQuit">Back to basecamp</button></div>
 </div></div>
 
 <div id="ending" class="ov dim hidden"><div class="sheet">
@@ -720,11 +736,12 @@ function stepWorld(dt) {
     if (!Yt.friendly && !demo && d < 340 && Yt.cool <= 0) { Yt.roarT = 0.9; Yt.cool = 5; tone(120, 0.7, 'sawtooth', 0.06, 60); shake = Math.max(shake, 0.35); }
     Yt.look = Yt.friendly ? d > 260 : d > 650 || Math.sin(P.t * 0.7) > 0.96;
     if (!Yt.air && Yt.s > 200 && Math.random() < 0.35) parts.push({ x: Yt.x - 12, y: Yt.y, vx: -40 - Math.random() * 90, vy: -60 - Math.random() * 90, life: 0.45, col: L.Z.top, r: 2 + Math.random() * 2.5 });
+    if (settings.nofail && !Yt.friendly && !demo && Yt.x - P.x > 1100) Yt.x = P.x + 1100; /* assist: he waits just out of sight */
     const gy = groundAt(Yt.x);
     if (isNaN(gy)) { Yt.air += dt; Yt.y = baseAt(Yt.x) - 120 * Math.sin(clamp(Yt.air * 2.6, 0, Math.PI)); } else { Yt.air = 0; Yt.y = gy; }
-    if (!Yt.friendly && P.crash <= 0 && !demo) { if (d > 1300) L.lostT += dt; else L.lostT = Math.max(0, L.lostT - dt * 2); if (L.lostT > 2.5) failStage('The yeti got away', 'He was too fast this time. Keep your speed up: tuck, push, and don\'t crash.'); }
+    if (!Yt.friendly && P.crash <= 0 && !demo && !settings.nofail) { if (d > 1300) L.lostT += dt; else L.lostT = Math.max(0, L.lostT - dt * 2); if (L.lostT > 2.5) failStage('The yeti got away', 'He was too fast this time. Keep your speed up: tuck, push, and don\'t crash.'); }
   }
-  if (L.lava && !demo) { L.lava.s = Math.min(640, L.lava.s + 5 * dt); L.lava.x += L.lava.s * dt; if (L.lava.x > P.x - 30 && P.crash <= 0) { crash('lava'); popup(P.x, P.y - 80, 'Too hot!', '#ff5d3a'); } }
+  if (L.lava && !demo) { L.lava.s = Math.min(640, L.lava.s + 5 * dt); L.lava.x += L.lava.s * dt; if (settings.nofail) L.lava.x = Math.min(L.lava.x, P.x - 240); /* assist: the lava looms but never reaches you */ if (L.lava.x > P.x - 30 && P.crash <= 0) { crash('lava'); popup(P.x, P.y - 80, 'Too hot!', '#ff5d3a'); } }
 }
 
 /* ================= particles and popups ================= */
@@ -1088,7 +1105,7 @@ function render(dt) {
   g.globalAlpha = 1;
   g.restore();
   drawWeather(VW, dt);
-  if (state === 'play' && L && !L.hub && (P.s > 820 || P.boosting)) { const a = clamp((P.s - 820) / 300, 0, 1) * 0.5 + (P.boosting ? 0.25 : 0); g.strokeStyle = `rgba(255,255,255,${a})`; g.lineWidth = 2; for (let k = 0; k < 14; k++) { const yy = hash(k * 3.7) * 540, len = 60 + hash(k) * 140, xx = VW - ((P.t * 1400 * (0.6 + hash(k + 2)) + hash(k + 9) * VW) % (VW + len)); g.beginPath(); g.moveTo(xx, yy); g.lineTo(xx + len, yy); g.stroke(); } } /* speed lines */
+  if (state === 'play' && settings.motion && L && !L.hub && (P.s > 820 || P.boosting)) { const a = clamp((P.s - 820) / 300, 0, 1) * 0.5 + (P.boosting ? 0.25 : 0); g.strokeStyle = `rgba(255,255,255,${a})`; g.lineWidth = 2; for (let k = 0; k < 14; k++) { const yy = hash(k * 3.7) * 540, len = 60 + hash(k) * 140, xx = VW - ((P.t * 1400 * (0.6 + hash(k + 2)) + hash(k + 9) * VW) % (VW + len)); g.beginPath(); g.moveTo(xx, yy); g.lineTo(xx + len, yy); g.stroke(); } } /* speed lines */
   if (Z.sepia) { g.globalCompositeOperation = 'multiply'; g.fillStyle = '#e8d2ad'; g.fillRect(0, 0, VW, 540); g.globalCompositeOperation = 'source-over'; }
   const vg = g.createRadialGradient(VW / 2, 270, 200, VW / 2, 270, VW * 0.75); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, Z.key === 1 ? 'rgba(5,3,12,.6)' : 'rgba(10,12,40,.25)'); g.fillStyle = vg; g.fillRect(0, 0, VW, 540);
 }
@@ -1214,15 +1231,15 @@ function gSwap(ctx) { g = ctx; }
 const AU = { ac: null, m: null, muted: store.get('hourstone_mute', false), next: 0, step: 0 };
 function audioInit() {
   if (AU.ac) { if (AU.ac.state === 'suspended') AU.ac.resume(); return; }
-  try { const A = window.AudioContext || window.webkitAudioContext; if (!A) return; AU.ac = new A(); AU.m = AU.ac.createGain(); AU.m.gain.value = AU.muted ? 0 : 0.6; AU.m.connect(AU.ac.destination); AU.next = AU.ac.currentTime + 0.1; } catch (e) { AU.ac = null; }
+  try { const A = window.AudioContext || window.webkitAudioContext; if (!A) return; AU.ac = new A(); AU.m = AU.ac.createGain(); AU.m.gain.value = AU.muted ? 0 : 0.6; AU.m.connect(AU.ac.destination); AU.mu = AU.ac.createGain(); AU.fx = AU.ac.createGain(); AU.mu.connect(AU.m); AU.fx.connect(AU.m); AU.mu.gain.value = settings.music; AU.fx.gain.value = settings.sfx; AU.next = AU.ac.currentTime + 0.1; } catch (e) { AU.ac = null; }
 }
 function tone(f, d, type, vol, slide, at) {
   if (!AU.ac) return; const t = at || AU.ac.currentTime, o = AU.ac.createOscillator(), gn = AU.ac.createGain();
   o.type = type || 'square'; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + d);
   gn.gain.setValueAtTime(0.0001, t); gn.gain.exponentialRampToValueAtTime(vol || 0.08, t + 0.01); gn.gain.exponentialRampToValueAtTime(0.0001, t + d);
-  o.connect(gn); gn.connect(AU.m); o.start(t); o.stop(t + d + 0.05);
+  o.connect(gn); gn.connect(AU.bus || AU.fx); o.start(t); o.stop(t + d + 0.05);
 }
-function noise(d, vol) { if (!AU.ac) return; const t = AU.ac.currentTime, n = AU.ac.sampleRate * d, b = AU.ac.createBuffer(1, n, AU.ac.sampleRate), x = b.getChannelData(0); for (let i = 0; i < n; i++) x[i] = (Math.random() * 2 - 1) * (1 - i / n); const s = AU.ac.createBufferSource(), gn = AU.ac.createGain(); s.buffer = b; gn.gain.value = vol; s.connect(gn); gn.connect(AU.m); s.start(t); }
+function noise(d, vol) { if (!AU.ac) return; const t = AU.ac.currentTime, n = AU.ac.sampleRate * d, b = AU.ac.createBuffer(1, n, AU.ac.sampleRate), x = b.getChannelData(0); for (let i = 0; i < n; i++) x[i] = (Math.random() * 2 - 1) * (1 - i / n); const s = AU.ac.createBufferSource(), gn = AU.ac.createGain(); s.buffer = b; gn.gain.value = vol; s.connect(gn); gn.connect(AU.bus || AU.fx); s.start(t); }
 const sfx = {
   jump() { tone(330, 0.14, 'square', 0.06, 660); }, land() { noise(0.08, 0.12); }, trick() { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.12, 'square', 0.05, 0, AU.ac && AU.ac.currentTime + i * 0.06)); },
   shard() { tone(1318, 0.08, 'triangle', 0.07); tone(1760, 0.12, 'triangle', 0.06, 0, AU.ac && AU.ac.currentTime + 0.05); }, crash() { noise(0.35, 0.3); tone(160, 0.3, 'sawtooth', 0.06, 60); },
@@ -1234,21 +1251,23 @@ const SONGS = [ // root notes of a four-chord loop for each era, and the scale t
   { ch: [52, 57, 55, 50], sc: [0, 2, 4, 7, 11], bpm: 150 }, { ch: [53, 57, 62, 60], sc: [0, 4, 7, 11, 14], bpm: 104 }, { ch: [45, 45, 41, 43], sc: [0, 1, 3, 7, 8], bpm: 164 }
 ];
 const mf = n => 440 * Math.pow(2, (n - 69) / 12);
-function noiseAt(t, d, vol, hp) { if (!AU.ac) return; const n = Math.floor(AU.ac.sampleRate * d), buf = AU.ac.createBuffer(1, n, AU.ac.sampleRate), x = buf.getChannelData(0); for (let i = 0; i < n; i++) x[i] = (Math.random() * 2 - 1) * (1 - i / n); const src = AU.ac.createBufferSource(), f = AU.ac.createBiquadFilter(), gn = AU.ac.createGain(); src.buffer = buf; f.type = 'highpass'; f.frequency.value = hp; gn.gain.value = vol; src.connect(f); f.connect(gn); gn.connect(AU.m); src.start(t); }
+function noiseAt(t, d, vol, hp) { if (!AU.ac) return; const n = Math.floor(AU.ac.sampleRate * d), buf = AU.ac.createBuffer(1, n, AU.ac.sampleRate), x = buf.getChannelData(0); for (let i = 0; i < n; i++) x[i] = (Math.random() * 2 - 1) * (1 - i / n); const src = AU.ac.createBufferSource(), f = AU.ac.createBiquadFilter(), gn = AU.ac.createGain(); src.buffer = buf; f.type = 'highpass'; f.frequency.value = hp; gn.gain.value = vol; src.connect(f); f.connect(gn); gn.connect(AU.bus || AU.fx); src.start(t); }
 function music() {
-  if (!AU.ac || AU.muted || !L) return;
+  if (!AU.ac || AU.muted || !L || !settings.music) return;
   const kind = L.S && L.S.kind, chase = state === 'play' && (kind === 'chase' || kind === 'escape'), S = SONGS[L.Z.key], spb = 60 / (S.bpm * (chase ? 1.15 : 1)) / 2;
   AU.next = Math.max(AU.next, AU.ac.currentTime + 0.05); /* skip notes missed while muted or hidden instead of playing them all at once */
+  AU.bus = AU.mu; /* notes scheduled here go through the music volume */
   while (AU.next < AU.ac.currentTime + 0.2) {
     const st = AU.step++, bar = Math.floor(st / 8) % 4, root = S.ch[bar], t = AU.next;
     if (st % 2 === 0) tone(mf(root - 12), spb * 1.6, 'triangle', 0.07, 0, t);
-    if (state === 'play' || state === 'title' || state === 'hub') { const r = rng(st * 7 + bar)(); if (r < 0.6) tone(mf(root + 12 + S.sc[Math.floor(r * 10) % S.sc.length]), spb * 0.9, 'square', 0.025, 0, t); }
+    if (state === 'play' || state === 'title' || state === 'hub' || state === 'settings') { const r = rng(st * 7 + bar)(); if (r < 0.6) tone(mf(root + 12 + S.sc[Math.floor(r * 10) % S.sc.length]), spb * 0.9, 'square', 0.025, 0, t); }
     if (state === 'play') { /* drums: a driving kick and snare in chases, light hi-hats on regular runs */
       if (chase) { if (st % 4 === 0) tone(60, 0.14, 'sine', 0.14, 38, t); if (st % 8 === 4) noiseAt(t, 0.12, 0.08, 1200); if (st % 2 === 1) noiseAt(t, 0.03, 0.03, 7000); }
       else if (st % 2 === 1) noiseAt(t, 0.025, 0.02, 7500);
     }
     AU.next += spb;
   }
+  AU.bus = null;
 }
 function setMute(m) { AU.muted = m; store.set('hourstone_mute', m); if (AU.m) AU.m.gain.value = m ? 0 : 0.6; $('bMute').textContent = $('bMute2').textContent = m ? 'MUTED' : 'SOUND'; }
 
@@ -1352,7 +1371,7 @@ function startStage(ci, si, skipBefore) {
   const st = CH[ci].stages[si], bk = 'b' + ci + '-' + si;
   const go = () => {
     ['title', 'fail', 'results', 'pause', 'chapterCard', 'ending'].forEach(i => show(i, false)); hideHub();
-    demo = false; buildLevel(ci, si); P.hearts = 3; respawn(true); camSnap(); state = 'play'; L.rec = []; L.gT = 0; L.ghost = store.get('hourstone_ghost_' + ci + '-' + si, null); $('ghostN').textContent = '';
+    demo = false; buildLevel(ci, si); P.maxH = settings.battery; P.hearts = P.maxH; respawn(true); camSnap(); state = 'play'; L.rec = []; L.gT = 0; L.ghost = store.get('hourstone_ghost_' + ci + '-' + si, null); $('ghostN').textContent = '';
     show('hud', true); show('touch', isTouch); show('chase', !!L.yeti); $('tJ').textContent = 'Jump';
     $('hudEra').textContent = 'Tape ' + (ci + 1) + ', ' + CH[ci].era; $('hudStage').textContent = st.name; $('chaseLbl').textContent = L.lava ? 'LAVA' : 'YETI'; hudT = 1;
   };
@@ -1545,7 +1564,7 @@ function startReel(f, odds, flips) {
       res.innerHTML = `<b class="q${r}">${f.it.name}</b>, ${RARITY[r].toLowerCase()}. ${f.isNew ? 'New in the sketchbook.' : 'A spare, +' + f.dupe + ' shards.'}`;
       const n = [6, 10, 16, 26, 40][r], wrap = $('reelWrap');
       for (let i = 0; i < n; i++) { const c = document.createElement('i'), a = Math.random() * TAU, d = 80 + Math.random() * (r >= 3 ? 260 : 150); c.className = 'conf'; c.style.cssText = `--cc:${[col, '#fff', '#ffcf3f', col][i % 4]};--dx:calc(-50% + ${Math.cos(a) * d}px);--dy:calc(-50% + ${Math.sin(a) * d * 0.6}px);--rot:${(Math.random() * 720 - 360) | 0}deg`; wrap.appendChild(c); setTimeout(() => c.remove(), 1100); }
-      if (r >= 3) { const bu = $('reelBurst'); bu.style.setProperty('--bc', r === 4 ? 'rgba(255,122,217,.35)' : 'rgba(255,207,63,.35)'); bu.classList.add('on'); const fl = $('flash'); fl.style.setProperty('--fc', r === 4 ? '#ffb3ec' : '#fff3c4'); fl.classList.remove('go'); void fl.offsetWidth; fl.classList.add('go'); shake = 0.6; [523, 659, 784, 1047, 1319, 1568].forEach((q, i) => tone(q, 0.25, 'triangle', 0.05, 0, AU.ac && AU.ac.currentTime + i * 0.07)); }
+      if (r >= 3) { const bu = $('reelBurst'); bu.style.setProperty('--bc', r === 4 ? 'rgba(255,122,217,.35)' : 'rgba(255,207,63,.35)'); bu.classList.add('on'); const fl = $('flash'); fl.style.setProperty('--fc', r === 4 ? '#ffb3ec' : '#fff3c4'); fl.classList.remove('go'); void fl.offsetWidth; if (settings.flashes) fl.classList.add('go'); shake = 0.6; [523, 659, 784, 1047, 1319, 1568].forEach((q, i) => tone(q, 0.25, 'triangle', 0.05, 0, AU.ac && AU.ac.currentTime + i * 0.07)); }
       else (r >= 2 ? sfx.trick : sfx.shard)();
     } else { res.textContent = (L.dry >= 2 ? 'Nothing this time. Your next flip is a sure find.' : 'Nothing this time. Land another flip.'); tone(300, 0.2, 'triangle', 0.04, 200); }
     reelT = setTimeout(endReel, f ? (r >= 3 ? 2200 : 1200) : 700);
@@ -1658,12 +1677,59 @@ function nextLine() {
 function advance() { if (dshown < dfull.length) { dshown = dfull.length; $('dlgText').textContent = dfull; } else { sfx.blip(); nextLine(); } }
 function typeTick(dt) { if (dshown < dfull.length) { dtimer += dt; while (dtimer > 0.018 && dshown < dfull.length) { dtimer -= 0.018; dshown++; } $('dlgText').textContent = dfull.slice(0, dshown); } }
 
+/* ================= settings ================= */
+const OFFON = v => v ? 'On' : 'Off', PCT = v => v ? Math.round(v * 100) + '%' : 'Off';
+const SETS = [
+  { h: 'Sound' },
+  { k: 'music', n: 'Music', v: [0, 0.2, 0.4, 0.6, 0.8, 1], f: PCT },
+  { k: 'sfx', n: 'Sound effects', v: [0, 0.2, 0.4, 0.6, 0.8, 1], f: PCT },
+  { h: 'Screen' },
+  { k: 'shake', n: 'Screen shake', v: [false, true], f: OFFON },
+  { k: 'flashes', n: 'Bright flashes', d: 'The white flash when you find something rare', v: [false, true], f: OFFON },
+  { k: 'motion', n: 'Motion effects', d: 'Speed lines and Arlo squashing on landings', v: [false, true], f: OFFON },
+  { h: 'Assist', p: 'Medals and finds still count.' },
+  { k: 'speed', n: 'Game speed', v: [0.7, 0.8, 0.9, 1], f: v => Math.round(v * 100) + '%' },
+  { k: 'battery', n: 'Battery size', d: 'How many crashes a run can take', v: [3, 4, 5], f: v => v + ' bars' },
+  { k: 'nofail', n: 'Chases wait for you', d: 'The yeti never gets away and the lava never catches you', v: [false, true], f: OFFON }
+];
+let setPrev = 'title';
+function setRow(i) { const o = SETS[i], j = o.v.indexOf(settings[o.k]), row = document.querySelector(`#setBox .set[data-i="${i}"]`); if (!row) return; row.querySelector('.sv').textContent = o.f(settings[o.k]); row.querySelector('.sa.l').disabled = j <= 0; row.querySelector('.sa.r').disabled = j >= o.v.length - 1; }
+function setChange(i, d) {
+  const o = SETS[i]; let j = o.v.indexOf(settings[o.k]); if (j < 0) j = o.v.length - 1; const nj = clamp(j + d, 0, o.v.length - 1); if (nj === j) return;
+  const was = settings[o.k]; settings[o.k] = o.v[nj]; store.set('hourstone_settings', settings); setRow(i);
+  if (AU.mu) AU.mu.gain.value = settings.music; if (AU.fx) AU.fx.gain.value = settings.sfx;
+  if (o.k === 'sfx') sfx.shard(); else sfx.blip();
+  if (o.k === 'battery' && setPrev === 'paused') { P.maxH = settings.battery; P.hearts = clamp(P.hearts + settings.battery - was, 1, P.maxH); } /* changing it mid-run tops up or trims the battery you have */
+}
+function openSettings() {
+  if (state === 'settings') return; audioInit(); setPrev = state; state = 'settings'; show('pause', false);
+  $('setBox').innerHTML = '<h2>Settings</h2>' + SETS.map((o, i) => o.h ? `<div class="sec">${o.h}${o.p ? ` <small>${o.p}</small>` : ''}</div>` :
+    `<div class="set" data-i="${i}"><span class="sl">${o.n}${o.d ? `<small>${o.d}</small>` : ''}</span><button class="sa l" data-d="-1" aria-label="${o.n}: lower"></button><output class="sv" aria-live="polite"></output><button class="sa r" data-d="1" aria-label="${o.n}: higher"></button></div>`).join('') +
+    '<div class="row"><button class="btn go" id="setDone">Done</button></div>';
+  SETS.forEach((o, i) => { if (!o.h) setRow(i); });
+  $('setBox').querySelectorAll('.sa').forEach(b => b.onclick = () => setChange(+b.parentNode.dataset.i, +b.dataset.d));
+  $('setDone').onclick = closeSettings; show('settings', true); show('hubPrompt', false);
+  const first = $('setBox').querySelector('.sa:not(:disabled)'); if (first) first.focus();
+}
+function closeSettings() {
+  if (state !== 'settings') return; show('settings', false); state = setPrev;
+  if (state === 'paused') { show('pause', true); $('pSet').focus(); } else if (state === 'title') $('bSet').focus();
+}
+function settingsKey(e) { /* up and down move between rows, left and right change the value */
+  if (e.code === 'Escape') { closeSettings(); return; }
+  if (e.code === 'Space' && document.activeElement && document.activeElement.tagName === 'BUTTON') { document.activeElement.click(); return; }
+  const rows = [...document.querySelectorAll('#setBox .set')], cur = document.activeElement && document.activeElement.closest('.set'), at = rows.indexOf(cur);
+  if (['ArrowUp', 'ArrowDown', 'KeyW', 'KeyS'].includes(e.code)) { const n = clamp(at + (e.code === 'ArrowUp' || e.code === 'KeyW' ? -1 : 1), 0, rows.length - 1); if (at === -1 && rows.length) rows[e.code === 'ArrowUp' || e.code === 'KeyW' ? rows.length - 1 : 0].querySelector('.sa').focus(); else if (rows[n]) (rows[n].querySelector('.sa:not(:disabled)') || rows[n].querySelector('.sa')).focus(); }
+  if (['ArrowLeft', 'ArrowRight', 'KeyA', 'KeyD'].includes(e.code) && cur) { setChange(+cur.dataset.i, e.code === 'ArrowLeft' || e.code === 'KeyA' ? -1 : 1); const b = cur.querySelector(e.code === 'ArrowLeft' || e.code === 'KeyA' ? '.sa.l' : '.sa.r'); (b.disabled ? cur.querySelector('.sa:not(:disabled)') : b).focus(); }
+}
+
 /* ================= input ================= */
 const keys = {}, touch = { l: false, r: false, d: false, b: false };
 addEventListener('keydown', e => {
   audioInit();
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
   keys[e.code] = true;
+  if (state === 'settings') { settingsKey(e); return; }
   if (e.repeat) return;
   if (state === 'dialog' && ['Space', 'Enter', 'KeyZ', 'ArrowRight'].includes(e.code)) { advance(); return; }
   if (state === 'reel' && ['Space', 'Enter'].includes(e.code) && $('reelTrack').querySelector('.hit')) { endReel(); return; }
@@ -1686,7 +1752,7 @@ hold('tL', 'l'); hold('tR', 'r'); hold('tD', 'd'); hold('tB', 'b');
 $('tJ').addEventListener('pointerdown', e => { e.preventDefault(); audioInit(); touch.j = true; if (state === 'play') P.jumpBuf = 0.14; else if (state === 'dialog') advance(); else if (state === 'hub') hubAct(); });
 document.body.classList.toggle('touch', isTouch);
 function pause(on) { if (on && state === 'play') { state = 'paused'; show('pause', true); $('pResume').focus(); } else if (!on && state === 'paused') { state = 'play'; show('pause', false); } }
-$('bPause').onclick = () => pause(true); $('pResume').onclick = () => pause(false);
+$('bPause').onclick = () => pause(true); $('pResume').onclick = () => pause(false); $('pSet').onclick = () => openSettings(); $('bSet').onclick = () => openSettings(); $('bSet2').onclick = () => { if (state === 'hub') openSettings(); };
 $('pRestart').onclick = () => { show('pause', false); startStage(L.ci, L.si, true); };
 $('pQuit').onclick = () => startHub(L.ci >= 0 ? L.ci : undefined);
 $('bMute2').onclick = () => { audioInit(); setMute(!AU.muted); }; $('bHubMenu').onclick = () => startTitle(); $('bAlbum').onclick = () => { if (state === 'hub') openAlbum(); };
@@ -1712,7 +1778,7 @@ function frame(now) {
   if (state === 'play' || state === 'title') {
     if (hitStop > 0) { hitStop -= dt; } else acc += dt * GAME_SPEED * dev.speed * settings.speed; let n = 0; /* hit-stop freezes the world for a few frames */ /* the whole game runs a bit slower than real time */
     while (acc >= 1 / 120 && n < 8) { stepPlayer(1 / 120); stepWorld(1 / 120); acc -= 1 / 120; n++; if (state !== 'play' && state !== 'title') break; }
-    if (state === 'play') { L.time += dt; if (L.rec) { L.gT += dt; while (L.gT >= 0.1) { L.gT -= 0.1; L.rec.push(Math.round(P.x), Math.round(P.y), Math.round(P.rot * 100) / 100); } } } /* record this run, 10 samples a second, for the ghost */
+    if (state === 'play') { const tdt = dt * settings.speed; L.time += tdt; if (L.rec) { L.gT += tdt; /* a slower assist speed doesn't cost medal time */ while (L.gT >= 0.1) { L.gT -= 0.1; L.rec.push(Math.round(P.x), Math.round(P.y), Math.round(P.rot * 100) / 100); } } } /* record this run, 10 samples a second, for the ghost */
     if (state === 'title' && P.x > L.finish - 400) respawn(true);
   }
   if (state === 'hub') stepHub(dt);
@@ -1726,7 +1792,7 @@ function frame(now) {
   cam.x = lerp(cam.x, tx, 1 - Math.exp(-8 * dt)); { const sy = P.y - cam.y, fast = sy < 540 * 0.2 || sy > 540 * 0.8; cam.y = lerp(cam.y, ty, 1 - Math.exp(-(sy < 540 * 0.1 ? 40 : fast ? 18 : cv ? 9 : 6) * dt)); if (P.y - cam.y < 540 * 0.22) cam.y = P.y - 540 * 0.22; /* Arlo's head never leaves the top of the screen */ } /* catch up quickly when Arlo nears the top or bottom edge */
   render(dt);
   if (state === 'play' && (hudT += dt) > 0.1) {
-    hudT = 0; $('hearts').innerHTML = [0, 1, 2].map(k => '<i class="' + (k < P.hearts ? 'on' : '') + '"></i>').join(''); $('hearts').classList.toggle('low', P.hearts === 1); $('shardN').textContent = L.got + ' / ' + L.shards.length; $('timeN').textContent = fmtTC(L.time);
+    hudT = 0; $('hearts').innerHTML = Array.from({ length: P.maxH || 3 }, (_, k) => '<i class="' + (k < P.hearts ? 'on' : '') + '"></i>').join(''); $('hearts').classList.toggle('low', P.hearts === 1); $('shardN').textContent = L.got + ' / ' + L.shards.length; $('timeN').textContent = fmtTC(L.time);
     hintTick(); $('score').firstChild.nodeValue = L.score;
     if (dev.boost) L.boost = 1;
     if (L.ghost) { const gd = L.ghost; let lo = 0, hi = gd.length / 3 - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (gd[m * 3] < P.x) lo = m + 1; else hi = m; } const d = L.time - lo / 10, el = $('ghostN'); el.textContent = Math.abs(d) < 0.05 ? 'Level with your best' : Math.abs(d).toFixed(1) + ' s ' + (d < 0 ? 'ahead of' : 'behind') + ' your best'; el.className = Math.abs(d) < 0.05 ? '' : d < 0 ? 'ahead' : 'behind'; } $('boostF').style.width = (L.boost * 100).toFixed(0) + '%'; if (L.boost > (L.lastBoost || 0) + 0.02) { const m = $('boostM'); m.classList.remove('pulse'); void m.offsetWidth; m.classList.add('pulse'); } L.lastBoost = L.boost; $('score').classList.toggle('zero', !L.score); $('tL').textContent = P.ground ? 'Brake' : 'Flip back'; $('tR').textContent = P.ground ? 'Push' : 'Flip'; $('boostM').classList.toggle('full', L.boost > 0.98); $('comboN').textContent = L.combo > 1 ? 'Combo \u00d7' + Math.min(3, 1 + 0.5 * (L.combo - 1)) : '';
