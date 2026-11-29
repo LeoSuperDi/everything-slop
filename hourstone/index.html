@@ -66,6 +66,9 @@ kbd { font: 18px/1 var(--osd); padding: 1px 7px 0; border: 1px solid var(--line)
 #touch > div { display: flex; gap: 12px; pointer-events: auto; }
 .tb { width: 72px; height: 72px; border-radius: 50%; border: 2px solid var(--line); background: rgba(13, 15, 19, .5); font: 24px/1 var(--osd); letter-spacing: .5px; }
 .tb.big { width: 92px; height: 92px; background: var(--rec); border-color: transparent; color: #1a0a06; font-size: 30px; }
+.tb { transition: transform .06s, background-color .06s; touch-action: none; -webkit-tap-highlight-color: transparent; }
+.tb.on { transform: scale(.9); background: rgba(239, 236, 228, .9); border-color: var(--paper); color: #14171d; }
+.tb.big.on { background: #ff7a5c; }
 
 /* buttons and menus */
 .btn { font: 700 17px/1 var(--body); padding: 13px 20px; border-radius: 4px; border: 1px solid var(--line); background: transparent; min-height: 46px; }
@@ -593,7 +596,7 @@ function respawn(full) {
 function crash(why) {
   if (dev.god && !demo && state === 'play') { if (why === 'fall') { respawn(false); } return; } /* developer mode: can't crash */
   if (P.crash > 0 || (P.inv > 0 && why !== 'fall') || demo) { if (demo && why === 'fall') respawn(true); return; }
-  L.whys = (L.whys || []).concat(why); L.combo = 0; L.comboT = 0; P.crash = 1.1; P.hearts--; L.crashes++; P.spin = (Math.random() < 0.5 ? -1 : 1) * 9;
+  L.whys = (L.whys || []).concat(why); buzz([50, 40, 70]); L.combo = 0; L.comboT = 0; P.crash = 1.1; P.hearts--; L.crashes++; P.spin = (Math.random() < 0.5 ? -1 : 1) * 9;
   shake = 1; hitStop = 0.09; burst(P.x, P.y - 16, 34, '#ffffff'); sfx.crash();
 }
 function jump() { P.fromJump = true; P.jumpT = P.t; P.sq = -0.22; P.sqv = 0; P.ground = false; P.vy = P.vy - JUMPV; P.coyote = 0; P.jumpBuf = 0; P.trick = 0; P.grabT = 0; sfx.jump(); burst(P.x, P.y, 8, L.Z.top); }
@@ -650,7 +653,7 @@ function land(gy) {
   if (d > 2.5) { P.y = gy; crash('land'); return; } // landed on your head
   const impact = Math.max(0, P.vy * Math.cos(a) - P.vx * Math.sin(a)); /* how hard you hit the slope */
   P.ground = true; P.caught = false; P.fromJump = false; P.y = gy; P.rot = a; P.landT = L.time; P.sq = clamp(impact / 1800, 0.08, 0.32); P.sqv = 0;
-  if (!demo) { const n = 4 + Math.min(14, impact / 70); for (let k = 0; k < n; k++) { const dir = k % 2 ? -1 : 1; parts.push({ x: P.x + dir * Math.random() * 12, y: P.y - 2, vx: dir * (60 + Math.random() * 170), vy: -40 - Math.random() * 120, life: 0.45, col: L.Z.top, r: 2.5 + Math.random() * 2.5 }); } if (impact > 900) { shake = Math.max(shake, Math.min(0.6, impact / 2600)); hitStop = Math.max(hitStop, 0.04); } } /* landing dust, and a thump for hard landings */
+  if (!demo) { const n = 4 + Math.min(14, impact / 70); for (let k = 0; k < n; k++) { const dir = k % 2 ? -1 : 1; parts.push({ x: P.x + dir * Math.random() * 12, y: P.y - 2, vx: dir * (60 + Math.random() * 170), vy: -40 - Math.random() * 120, life: 0.45, col: L.Z.top, r: 2.5 + Math.random() * 2.5 }); } if (impact > 900) { shake = Math.max(shake, Math.min(0.6, impact / 2600)); hitStop = Math.max(hitStop, 0.04); buzz(18); } } /* landing dust, and a thump for hard landings */
   P.s = clamp(P.vx * Math.cos(a) + P.vy * Math.sin(a), MINS, MAXB);
   if (d > 1.25) { P.s = Math.max(MINS, P.s * 0.75); P.rot = a; popup(P.x, P.y - 44, 'Wobbly landing', '#ff9a6a'); } /* crooked: you lose some speed, but the tricks still count */
   airTricks();
@@ -729,7 +732,7 @@ function stepPlayer(dt) {
     }
   }
   // shards
-  for (const sd of L.shards) { if (sd.got) continue; const sx = sd.x, sy = baseAt(sx) + sd.dy; if (Math.abs(sx - P.x) < 38 && Math.abs(sy - (P.y - 24)) < 50) { sd.got = true; L.got++; L.score += 100; const st = [0, 4, 7][Math.min(2, L.got - 1)]; tone(1318 * Math.pow(2, st / 12), 0.09, 'triangle', 0.07); tone(1760 * Math.pow(2, st / 12), 0.14, 'triangle', 0.06, 0, AU.ac && AU.ac.currentTime + 0.05); burst(sx, sy, 14, '#7fe3ff'); if (L.got === L.shards.length) { popup(sx, sy - 40, 'All ' + L.shards.length + ' shards!', '#7fe3ff'); [1047, 1319, 1568, 2093].forEach((q, i) => tone(q, 0.2, 'triangle', 0.05, 0, AU.ac && AU.ac.currentTime + 0.12 + i * 0.07)); } } /* each shard rings higher than the last */ }
+  for (const sd of L.shards) { if (sd.got) continue; const sx = sd.x, sy = baseAt(sx) + sd.dy; if (Math.abs(sx - P.x) < 38 && Math.abs(sy - (P.y - 24)) < 50) { sd.got = true; L.got++; L.score += 100; buzz(12); const st = [0, 4, 7][Math.min(2, L.got - 1)]; tone(1318 * Math.pow(2, st / 12), 0.09, 'triangle', 0.07); tone(1760 * Math.pow(2, st / 12), 0.14, 'triangle', 0.06, 0, AU.ac && AU.ac.currentTime + 0.05); burst(sx, sy, 14, '#7fe3ff'); if (L.got === L.shards.length) { popup(sx, sy - 40, 'All ' + L.shards.length + ' shards!', '#7fe3ff'); [1047, 1319, 1568, 2093].forEach((q, i) => tone(q, 0.2, 'triangle', 0.05, 0, AU.ac && AU.ac.currentTime + 0.12 + i * 0.07)); } } /* each shard rings higher than the last */ }
   // checkpoints and finish
   for (const c of L.cps) if (P.x > c && c > L.cp) { L.cp = c; popup(c, baseAt(c) - 90, 'Checkpoint', '#7fe3ff'); sfx.cp(); }
   if (P.x > L.finish && !demo) { if (L.free) nextFree(); else finishStage(); }
@@ -1301,7 +1304,8 @@ const PARK = {
   gold: { n: 'Gold shell', c: '#e9b73a', s: '#fff3c4', a: '#8a6414', p: 200 }, fur: { n: 'Yeti fur', c: '#eef3f8', s: '#9fdcff', a: '#7f98b0', p: 0, cones: 12 }
 };
 /* player settings (the settings panel edits these) */
-const settings = Object.assign({ music: 0.8, sfx: 1, shake: true, flashes: true, motion: true, speed: 1, battery: 3, nofail: false }, store.get('hourstone_settings', {}));
+const buzz = ms => { if (settings.vibrate && isTouch && navigator.vibrate && !demo) try { navigator.vibrate(ms); } catch (e) {} };
+const settings = Object.assign({ music: 0.8, sfx: 1, shake: true, flashes: true, motion: true, vibrate: true, speed: 1, battery: 3, nofail: false }, store.get('hourstone_settings', {}));
 /* ================= developer mode ================= */
 const dev = Object.assign({ god: false, boost: false, info: false, speed: 1 }, store.get('hourstone_dev', {}));
 function devSave() { store.set('hourstone_dev', dev); show('devInfo', dev.info); }
@@ -1727,6 +1731,7 @@ const SETS = [
   { k: 'shake', n: 'Screen shake', v: [false, true], f: OFFON },
   { k: 'flashes', n: 'Bright flashes', d: 'The white flash when you find something rare', v: [false, true], f: OFFON },
   { k: 'motion', n: 'Motion effects', d: 'Speed lines and Arlo squashing on landings', v: [false, true], f: OFFON },
+  { k: 'vibrate', n: 'Vibration', d: 'A buzz when you crash, land big or grab a shard', v: [false, true], f: OFFON, only: () => isTouch && !!navigator.vibrate },
   { h: 'Assist', p: 'Medals and finds still count.' },
   { k: 'speed', n: 'Game speed', v: [0.7, 0.8, 0.9, 1], f: v => Math.round(v * 100) + '%' },
   { k: 'battery', n: 'Battery size', d: 'How many crashes a run can take', v: [3, 4, 5], f: v => v + ' bars' },
@@ -1743,7 +1748,7 @@ function setChange(i, d) {
 }
 function openSettings() {
   if (state === 'settings') return; audioInit(); setPrev = state; state = 'settings'; show('pause', false);
-  $('setBox').innerHTML = '<h2>Settings</h2>' + SETS.map((o, i) => o.h ? `<div class="sec">${o.h}${o.p ? ` <small>${o.p}</small>` : ''}</div>` :
+  $('setBox').innerHTML = '<h2>Settings</h2>' + SETS.map((o, i) => o.only && !o.only() ? '' : o.h ? `<div class="sec">${o.h}${o.p ? ` <small>${o.p}</small>` : ''}</div>` :
     `<div class="set" data-i="${i}"><span class="sl">${o.n}${o.d ? `<small>${o.d}</small>` : ''}</span><button class="sa l" data-d="-1" aria-label="${o.n}: lower"></button><output class="sv" aria-live="polite"></output><button class="sa r" data-d="1" aria-label="${o.n}: higher"></button></div>`).join('') +
     '<div class="row"><button class="btn go" id="setDone">Done</button></div>';
   SETS.forEach((o, i) => { if (!o.h) setRow(i); });
@@ -1783,13 +1788,16 @@ addEventListener('keydown', e => {
   if (e.code === 'Backquote' || (state === 'devpanel' && e.code === 'Escape')) { devOpen(); return; }
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
-addEventListener('blur', () => { for (const k in keys) keys[k] = false; touch.l = touch.r = touch.d = false; if (state === 'play') pause(true); });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; tp.clear(); touch.l = touch.r = touch.d = touch.b = touch.j = false; document.querySelectorAll('#touch .tb.on').forEach(b => b.classList.remove('on')); if (state === 'play') pause(true); });
 if (isTouch) document.querySelector('#title .keys').textContent = 'Jump button to jump. In the air, Push and Brake become flip buttons. Tuck grabs, and Boost spends your boost.';
 $('dlg').addEventListener('click', () => advance()); $('dlgMore').textContent = isTouch ? 'TAP' : 'SPACE';
-const hold = (id, key) => { const b = $(id); const on = e => { e.preventDefault(); audioInit(); touch[key] = true; }, off = e => { e.preventDefault(); touch[key] = false; }; b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointerleave', off); b.addEventListener('pointercancel', off); };
-hold('tL', 'l'); hold('tR', 'r'); hold('tD', 'd'); hold('tB', 'b');
-{ const up = () => { touch.j = false; }; $('tJ').addEventListener('pointerup', up); $('tJ').addEventListener('pointerleave', up); $('tJ').addEventListener('pointercancel', up); }
-$('tJ').addEventListener('pointerdown', e => { e.preventDefault(); audioInit(); touch.j = true; if (state === 'play') P.jumpBuf = 0.14; else if (state === 'dialog') advance(); else if (state === 'hub') hubAct(); });
+const tp = new Map(), TB = { tL: 'l', tR: 'r', tD: 'd', tB: 'b', tJ: 'j' }; /* each finger and the button under it: slide from one button to another and the new one presses */
+const tbAt = (x, y) => { const el = document.elementFromPoint(x, y), b = el && el.closest ? el.closest('#touch .tb') : null; return b ? b.id : null; };
+function tSync() { const on = new Set(tp.values()); for (const id in TB) { touch[TB[id]] = on.has(id); $(id).classList.toggle('on', on.has(id)); } }
+function tPress(id) { if (id !== 'tJ') return; if (state === 'play') P.jumpBuf = 0.14; else if (state === 'dialog') advance(); else if (state === 'hub') hubAct(); }
+$('touch').addEventListener('pointerdown', e => { const id = tbAt(e.clientX, e.clientY); if (!id) return; e.preventDefault(); audioInit(); tp.set(e.pointerId, id); tPress(id); tSync(); });
+addEventListener('pointermove', e => { if (!tp.has(e.pointerId)) return; const id = tbAt(e.clientX, e.clientY); if (id !== tp.get(e.pointerId)) { tp.set(e.pointerId, id); if (id) tPress(id); tSync(); } });
+{ const up = e => { if (tp.delete(e.pointerId)) tSync(); }; addEventListener('pointerup', up); addEventListener('pointercancel', up); }
 document.body.classList.toggle('touch', isTouch);
 function pause(on) { if (on && state === 'play') { state = 'paused'; show('pause', true); $('pResume').focus(); } else if (!on && state === 'paused') { state = 'play'; show('pause', false); } }
 $('bPause').onclick = () => pause(true); $('pResume').onclick = () => pause(false); $('pSet').onclick = () => openSettings(); $('bSet').onclick = () => openSettings(); $('bSet2').onclick = () => { if (state === 'hub') openSettings(); };
@@ -1842,6 +1850,6 @@ function frame(now) {
 }
 startTitle(); show('devInfo', dev.info);
 requestAnimationFrame(frame);
-window.__hs = { get P() { return P; }, get L() { return L; }, get state() { return state; }, startStage, finishStage, failStage, showEnding, startChapter, startTitle, dialog, startHub, startReel, endReel, openAlbum, openFinale, rollFind, ITEMS, END, albumCount, openTape, openShop, hubDialog, get save() { return save; }, parOf, medalOf, CONES, HUBX, enterFree, startFree, nextFree, get settings() { return settings; } };
+window.__hs = { get P() { return P; }, get L() { return L; }, get state() { return state; }, startStage, finishStage, failStage, showEnding, startChapter, startTitle, dialog, startHub, startReel, endReel, openAlbum, openFinale, rollFind, ITEMS, END, albumCount, openTape, openShop, hubDialog, get save() { return save; }, parOf, medalOf, CONES, HUBX, enterFree, startFree, nextFree, get settings() { return settings; }, get touch() { return touch; } };
 })();
 </script>
