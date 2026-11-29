@@ -567,7 +567,7 @@ function crash(why) {
   L.whys = (L.whys || []).concat(why); L.combo = 0; L.comboT = 0; P.crash = 1.1; P.hearts--; L.crashes++; P.spin = (Math.random() < 0.5 ? -1 : 1) * 9;
   shake = 1; hitStop = 0.09; burst(P.x, P.y - 16, 34, '#ffffff'); sfx.crash();
 }
-function jump() { P.sq = -0.22; P.sqv = 0; P.ground = false; P.vy = P.vy - JUMPV; P.coyote = 0; P.jumpBuf = 0; P.trick = 0; P.grabT = 0; sfx.jump(); burst(P.x, P.y, 8, L.Z.top); }
+function jump() { P.fromJump = true; P.jumpT = P.t; P.sq = -0.22; P.sqv = 0; P.ground = false; P.vy = P.vy - JUMPV; P.coyote = 0; P.jumpBuf = 0; P.trick = 0; P.grabT = 0; sfx.jump(); burst(P.x, P.y, 8, L.Z.top); }
 /* tricks: one place that names, scores and rewards them. Repeating a trick halves it, chaining tricks builds a combo, and every trick fills the boost meter */
 function airTricks() {
   const flips = Math.min(4, Math.floor((Math.abs(P.trick) + 1.7) / TAU)) /* a flip counts from about 4.9 of its 6.3 radians */, grab = P.grabT > 0.25;
@@ -612,7 +612,7 @@ function land(gy) {
   const a = slopeAt(P.x), d = Math.abs(wrapA(P.rot - a));
   if (d > 2.5) { P.y = gy; crash('land'); return; } // landed on your head
   const impact = Math.max(0, P.vy * Math.cos(a) - P.vx * Math.sin(a)); /* how hard you hit the slope */
-  P.ground = true; P.y = gy; P.rot = a; P.landT = L.time; P.sq = clamp(impact / 1800, 0.08, 0.32); P.sqv = 0;
+  P.ground = true; P.caught = false; P.fromJump = false; P.y = gy; P.rot = a; P.landT = L.time; P.sq = clamp(impact / 1800, 0.08, 0.32); P.sqv = 0;
   if (!demo) { const n = 4 + Math.min(14, impact / 70); for (let k = 0; k < n; k++) { const dir = k % 2 ? -1 : 1; parts.push({ x: P.x + dir * Math.random() * 12, y: P.y - 2, vx: dir * (60 + Math.random() * 170), vy: -40 - Math.random() * 120, life: 0.45, col: L.Z.top, r: 2.5 + Math.random() * 2.5 }); } if (impact > 900) { shake = Math.max(shake, Math.min(0.6, impact / 2600)); hitStop = Math.max(hitStop, 0.04); } } /* landing dust, and a thump for hard landings */
   P.s = clamp(P.vx * Math.cos(a) + P.vy * Math.sin(a), MINS, MAXB);
   if (d > 1.25) { P.s = Math.max(MINS, P.s * 0.75); P.rot = a; popup(P.x, P.y - 44, 'Wobbly landing', '#ff9a6a'); } /* crooked: you lose some speed, but the tricks still count */
@@ -649,7 +649,7 @@ function stepPlayer(dt) {
     if (k.l) s -= 760 * dt;
     for (const [a0, a1, big] of L.kickers) if (P.x > a0 && P.x < a1 + 4) { s = Math.max(s, big ? 820 : 620); break; }
     for (const [a0, a1, big] of L.kickers) if (P.x > a1 - 16 && P.x <= a1 + 4 && !demo) { /* the lip throws you up: big air whether or not you jump */
-      P.ground = false; P.coyote = 0.12; P.trick = 0; P.grabT = 0; P.vx = Math.max(P.s, 650) * 0.95; P.vy = -(Z.ceiling ? 650 : big ? 1100 : 820) - (P.jumpBuf > 0 ? 200 : 0); P.jumpBuf = 0; P.x = a1 + 1; sfx.jump(); burst(P.x, P.y, 14, Z.top); return; }
+      P.fromJump = false; P.ground = false; P.coyote = 0.12; P.trick = 0; P.grabT = 0; P.vx = Math.max(P.s, 650) * 0.95; P.vy = -(Z.ceiling ? 650 : big ? 1100 : 820) - (P.jumpBuf > 0 ? 200 : 0); P.jumpBuf = 0; P.x = a1 + 1; sfx.jump(); burst(P.x, P.y, 14, Z.top); return; }
     const boosting = k.b && L.boost > 0.02 && !demo; P.boosting = boosting;
     if (boosting) { s += 650 * dt; L.boost = Math.max(0, L.boost - 0.38 * dt); L.st.boostT += dt; if (Math.random() < 0.7) spray(P.x - 22, P.y - 12, '#8fe6ff'); }
     s = clamp(s, k.l ? 200 : MINS, boosting ? MAXB : Math.max(MAXS, Math.min(P.s, MAXB) - 500 * dt)); /* boost lifts the top speed, and it eases back down after */
@@ -662,7 +662,10 @@ function stepPlayer(dt) {
     else { P.x = nx; P.y = ng; }
   } else {
     if (P.jumpBuf > 0 && P.coyote > 0) { P.vy = Math.min(P.vy, 0); jump(); }
-    P.vy += G * (k.r !== k.l && !Z.ceiling ? 0.7 : 1) * dt; /* no extra float under a cave roof */ P.vx *= Math.exp(-0.05 * dt); /* a little extra hang time while you hold a flip */
+    const held = !demo && (keys.Space || keys.ArrowUp || keys.KeyW || keys.KeyZ || touch.j);
+    if (P.fromJump && !held && P.vy < -180 && P.t - P.jumpT > 0.1) { P.vy *= 0.72; P.fromJump = false; } /* let go early for a short hop */
+    let gm = k.r !== k.l && !Z.ceiling ? 0.7 : 1; if (held && Math.abs(P.vy) < 140) gm = Math.min(gm, 0.55); /* float at the top while jump is held */
+    P.vy += G * gm * dt; /* no extra float under a cave roof */ P.vx *= Math.exp(-0.05 * dt); /* a little extra hang time while you hold a flip */
     P.x += P.vx * dt; P.y += P.vy * dt;
     const spin = (k.r ? 1 : 0) - (k.l ? 1 : 0);
     if (spin) { P.whAcc = (P.whAcc || 0) + P.spinV * dt; if (P.whAcc > Math.PI && AU.ac) { P.whAcc -= Math.PI; noiseAt(AU.ac.currentTime, 0.09, 0.035, 1800 + Math.min(4, Math.abs(P.trick) / TAU) * 500); } P.spinV = 10; P.rot += spin * P.spinV * dt; P.trick += spin * P.spinV * dt; } /* starts at half a second per flip and winds up the longer you hold it */
@@ -672,6 +675,7 @@ function stepPlayer(dt) {
     if (Z.ceiling) { const c = ceilAt(P.x) + 48 + stalDepth(P.x); if (P.y < c) { P.y = c; if (P.vy < 0) P.vy = 0; } } /* brushing the roof just stops you rising; it never knocks you back */
     const gy = groundAt(P.x);
     if (!isNaN(gy) && P.y >= gy) { if (slopeAt(P.x) < 0.9) land(gy); } /* a cliff face is too steep to land on: keep falling to the snow below */
+    else if (isNaN(gy) && P.vy > 0 && !P.caught) { for (let dx = 4; dx <= 30; dx += 2) { const gr = groundAt(P.x + dx); if (!isNaN(gr)) { if (P.y >= gr - 6 && P.y <= gr + 30) { P.x += dx + 1; P.caught = true; popup(P.x, gr - 60, 'Caught the edge!', '#8fe6ff'); land(gr); } break; } } } /* falling just short of the far rim catches it instead of dropping you in */
     else if (P.y > baseAt(P.x) + 420) { P.hearts--; L.crashes++; sfx.crash(); shake = 1; if (P.hearts <= 0) { failStage('Battery dead', 'Arlo needs a breather. Try the stage again from the top.'); return; } respawn(false); popup(P.x, P.y - 80, 'Fell in!', '#ff5d3a'); }
   }
   // obstacles
@@ -1678,7 +1682,8 @@ if (isTouch) document.querySelector('#title .keys').textContent = 'Jump button t
 $('dlg').addEventListener('click', () => advance()); $('dlgMore').textContent = isTouch ? 'TAP' : 'SPACE';
 const hold = (id, key) => { const b = $(id); const on = e => { e.preventDefault(); audioInit(); touch[key] = true; }, off = e => { e.preventDefault(); touch[key] = false; }; b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointerleave', off); b.addEventListener('pointercancel', off); };
 hold('tL', 'l'); hold('tR', 'r'); hold('tD', 'd'); hold('tB', 'b');
-$('tJ').addEventListener('pointerdown', e => { e.preventDefault(); audioInit(); if (state === 'play') P.jumpBuf = 0.14; else if (state === 'dialog') advance(); else if (state === 'hub') hubAct(); });
+{ const up = () => { touch.j = false; }; $('tJ').addEventListener('pointerup', up); $('tJ').addEventListener('pointerleave', up); $('tJ').addEventListener('pointercancel', up); }
+$('tJ').addEventListener('pointerdown', e => { e.preventDefault(); audioInit(); touch.j = true; if (state === 'play') P.jumpBuf = 0.14; else if (state === 'dialog') advance(); else if (state === 'hub') hubAct(); });
 document.body.classList.toggle('touch', isTouch);
 function pause(on) { if (on && state === 'play') { state = 'paused'; show('pause', true); $('pResume').focus(); } else if (!on && state === 'paused') { state = 'play'; show('pause', false); } }
 $('bPause').onclick = () => pause(true); $('pResume').onclick = () => pause(false);
