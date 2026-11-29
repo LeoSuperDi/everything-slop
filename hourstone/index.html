@@ -608,7 +608,8 @@ function airTricks() {
   const flips = Math.min(4, Math.floor((Math.abs(P.trick) + 1.7) / TAU)) /* a flip counts from about 4.9 of its 6.3 radians */, grab = P.grabT > 0.25;
   if (flips || grab) {
     const name = (flips ? (flips > 1 ? (['', '', 'Double ', 'Triple ', 'Quadruple '][flips]) : '') + (flips > 1 ? (P.trick > 0 ? 'front flip' : 'back flip') : (P.trick > 0 ? 'Front flip' : 'Back flip')) : '') + (flips && grab ? ' + ' : '') + (grab ? 'Grab' : '');
-    registerTrick(name, Math.round(flips * 500 * (1 + 0.35 * (flips - 1))) + (grab ? Math.round(P.grabT * 300) : 0), { flips, grab });
+    const clean = flips > 0 && P.clean; if (clean) { P.s = Math.min(MAXB, P.s + 60); burst(P.x, P.y - 10, 12, '#8fe6ff'); }
+    registerTrick(name, Math.round(flips * 500 * (1 + 0.35 * (flips - 1))) + (grab ? Math.round(P.grabT * 300) : 0), { flips, grab, clean });
     if (flips >= 4) { popup(P.x, P.y - 150, 'Huge!', '#ff7ad9'); shake = 0.5; [523, 784, 1047, 1568].forEach((q, i) => tone(q, 0.2, 'triangle', 0.05, 0, AU.ac && AU.ac.currentTime + i * 0.06)); }
     P.s = Math.min(MAXB, P.s + 90 * flips + (grab ? 40 : 0)); sfx.trick();
     if (flips && !demo && L.finds && state === 'play') {
@@ -644,11 +645,11 @@ function registerTrick(name, base, kind) {
   if (demo) return;
   L.recent = L.recent.filter(r => L.time - r.t < 8); const rep = L.recent.filter(r => r.n === name).length; L.recent.push({ n: name, t: L.time }); /* only tricks from the last 8 seconds count as repeats */
   L.combo = L.comboT > 0 ? L.combo + 1 : 1; L.comboT = 2.6; L.maxCombo = Math.max(L.maxCombo, L.combo);
-  const mult = Math.min(3, 1 + 0.5 * (L.combo - 1)), pts = Math.round(base * mult * (rep ? (rep === 1 ? 0.75 : 0.5) : 1));
+  const mult = Math.min(3, 1 + 0.5 * (L.combo - 1)), pts = Math.round(base * mult * (rep ? (rep === 1 ? 0.75 : 0.5) : 1) * (kind.clean ? 1.25 : 1));
   L.score += pts; L.tricks++;
-  L.boost = Math.min(1, L.boost + 0.1 + (kind.flips || 0) * 0.12 + (rep ? 0 : 0.08));
+  L.boost = Math.min(1, L.boost + 0.1 + (kind.flips || 0) * 0.12 + (rep ? 0 : 0.08) + (kind.clean ? 0.1 : 0));
   if (kind.flips >= 2) L.st.doubles++; if (kind.grab) L.st.grabs++;
-  popup(P.x, P.y - 70, name + '  +' + pts, rep ? '#c9c2a2' : '#ffcf3f'); callout(name, '+' + pts + (L.combo > 1 ? '  combo \u00d7' + mult : ''), (kind.flips || 0) >= 3);
+  popup(P.x, P.y - 70, name + '  +' + pts, rep ? '#c9c2a2' : '#ffcf3f'); callout(name, '+' + pts + (kind.clean ? '  clean landing' : '') + (L.combo > 1 ? '  combo \u00d7' + mult : ''), (kind.flips || 0) >= 3);
   if (L.combo > 1) popup(P.x, P.y - 96, 'Combo ×' + mult, '#8fe6ff'); else if (rep) popup(P.x, P.y - 96, rep === 1 ? 'Same trick again, 75% points' : 'Same trick again, half points', '#b0b4c0');
 }
 function land(gy) {
@@ -657,7 +658,7 @@ function land(gy) {
   const impact = Math.max(0, P.vy * Math.cos(a) - P.vx * Math.sin(a)); /* how hard you hit the slope */
   P.ground = true; P.caught = false; P.fromJump = false; P.y = gy; P.rot = a; P.landT = L.time; P.sq = clamp(impact / 1800, 0.08, 0.32); P.sqv = 0;
   if (!demo) { const n = 4 + Math.min(14, impact / 70); for (let k = 0; k < n; k++) { const dir = k % 2 ? -1 : 1; parts.push({ x: P.x + dir * Math.random() * 12, y: P.y - 2, vx: dir * (60 + Math.random() * 170), vy: -40 - Math.random() * 120, life: 0.45, col: L.Z.top, r: 2.5 + Math.random() * 2.5 }); } if (impact > 900) { shake = Math.max(shake, Math.min(0.6, impact / 2600)); hitStop = Math.max(hitStop, 0.04); buzz(18); } } /* landing dust, and a thump for hard landings */
-  P.s = clamp(P.vx * Math.cos(a) + P.vy * Math.sin(a), MINS, MAXB);
+  P.s = clamp(P.vx * Math.cos(a) + P.vy * Math.sin(a), MINS, MAXB); P.clean = d < 0.2;
   if (d > 1.25) { P.s = Math.max(MINS, P.s * 0.75); P.rot = a; popup(P.x, P.y - 44, 'Wobbly landing', '#ff9a6a'); } /* crooked: you lose some speed, but the tricks still count */
   airTricks();
   burst(P.x, P.y, 10, L.Z.top); sfx.land(); P.trick = 0; P.grabT = 0;
@@ -689,7 +690,7 @@ function stepPlayer(dt) {
     s -= 55 * Z.fric * dt;
     s -= s * s * (k.d ? 0.00017 : 0.00042) * dt;
     if (k.r) s += 430 * dt;
-    if (k.l) s -= 760 * dt;
+    if (k.l) { s -= 760 * dt; if (P.s > 300 && !demo && Math.random() < 0.6) parts.push({ x: P.x + 14, y: P.y - 3, vx: 120 + Math.random() * 160 + P.s * 0.25, vy: -90 - Math.random() * 140, life: 0.35 + Math.random() * 0.25, col: L.Z.top, r: 1.8 + Math.random() * 2.2 }); } /* a skid throws snow off the skis */
     for (const [a0, a1, big] of L.kickers) if (P.x > a0 && P.x < a1 + 4) { s = Math.max(s, big ? 820 : 620); break; }
     for (const [a0, a1, big] of L.kickers) if (P.x > a1 - 16 && P.x <= a1 + 4 && !demo) { /* the lip throws you up: big air whether or not you jump */
       P.fromJump = false; P.ground = false; P.coyote = 0.12; P.trick = 0; P.grabT = 0; P.vx = Math.max(P.s, 650) * 0.95; P.vy = -(Z.ceiling ? 650 : big ? 1100 : 820) - (P.jumpBuf > 0 ? 200 : 0); P.jumpBuf = 0; P.x = a1 + 1; sfx.jump(); burst(P.x, P.y, 14, Z.top); return; }
@@ -712,7 +713,7 @@ function stepPlayer(dt) {
     P.x += P.vx * dt; P.y += P.vy * dt;
     const spin = (k.r ? 1 : 0) - (k.l ? 1 : 0);
     if (spin) { P.whAcc = (P.whAcc || 0) + P.spinV * dt; if (P.whAcc > Math.PI && AU.ac) { P.whAcc -= Math.PI; noiseAt(AU.ac.currentTime, 0.09, 0.035, 1800 + Math.min(4, Math.abs(P.trick) / TAU) * 500); } P.spinV = 10; P.rot += spin * P.spinV * dt; P.trick += spin * P.spinV * dt; } /* starts at half a second per flip and winds up the longer you hold it */
-    else { const tgt = clamp(Math.atan2(P.vy, P.vx) * 0.55, -0.7, 0.7); P.rot = tgt + wrapA(P.rot - tgt) * Math.exp(-6 * dt); } /* let go and the skis level out quickly for the landing */
+    else { const ax = P.x + Math.max(0, P.vx) * 0.12, gA = groundAt(ax), near = P.vy > 0 && !isNaN(gA) && gA - P.y < 170, tgt = near ? slopeAt(ax) : clamp(Math.atan2(P.vy, P.vx) * 0.55, -0.7, 0.7); P.rot = tgt + wrapA(P.rot - tgt) * Math.exp(-6 * dt); } /* close to the snow, the skis settle to the slope ahead */ /* let go and the skis level out quickly for the landing */
     if (k.d) P.grabT += dt;
     P.crouch = lerp(P.crouch, k.d ? 1.2 : 0.55, 1 - Math.exp(-10 * dt));
     if (Z.ceiling) { const c = ceilAt(P.x) + 48 + stalDepth(P.x); if (P.y < c) { P.y = c; if (P.vy < 0) P.vy = 0; } } /* brushing the roof just stops you rising; it never knocks you back */

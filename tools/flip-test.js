@@ -17,7 +17,7 @@ const { chromium } = require('playwright'), path = require('path'), routeFonts =
     await p.keyboard.up('ArrowRight');
     await p.waitForFunction(() => __hs.state === 'play', null, { timeout: 8000 }).catch(() => {});
     const r = await p.evaluate(() => ({ why: (__hs.L.whys || []).slice(-1)[0], crashes: __hs.L.crashes, tricks: __hs.L.tricks, recent: (__hs.L.recent.slice(-1)[0] || {}).n }));
-    console.log(kick ? 'kicker' : 'flat  ', 'air ms ~' + air, 'landed trick:', r.tricks > t0 ? r.recent : 'none', 'crashes so far', r.crashes, r.why);
+    console.log(kick ? 'kicker' : 'flat  ', 'air ms ~' + air, 'landed trick:', r.tricks > t0 ? r.recent : 'none', 'crashes so far', r.crashes, r.why, '|', await p.evaluate(() => document.getElementById('callout').textContent));
   }
   console.log('errors', errs); await b.close();
 })();
