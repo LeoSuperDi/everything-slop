@@ -77,6 +77,8 @@ kbd { font: 18px/1 var(--osd); padding: 1px 7px 0; border: 1px solid var(--line)
 .btn.go { background: var(--rec); border-color: var(--rec); color: #1a0a06; }
 .btn.go:hover { background: #ff6a4d; }
 .btn:disabled { opacity: .4; cursor: not-allowed; }
+.btn.danger { border-color: var(--rec); color: #ff8a70; }
+.btn.danger:hover { background: rgba(255, 74, 43, .14); }
 .row { display: flex; gap: 10px; flex-wrap: wrap; }
 .ov { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: max(20px, env(safe-area-inset-top, 0px)) max(20px, env(safe-area-inset-right, 0px)) max(20px, env(safe-area-inset-bottom, 0px)) max(20px, env(safe-area-inset-left, 0px)); }
 .ov.dim { background: rgba(7, 8, 11, .8); }
@@ -372,6 +374,7 @@ body.still #game { transition: filter .3s; }
 <div id="devPanel" class="ov dim hidden"><div class="panel wide" id="devBox"></div></div>
 <div id="hint" class="hidden"></div>
 <div id="hubPanel" class="ov dim hidden"><div class="panel wide" id="hpBox"></div></div>
+<div id="ask" class="ov dim hidden"><div class="panel" role="alertdialog" aria-labelledby="askH"><h2 id="askH"></h2><p id="askP"></p><div class="row"><button class="btn" id="askNo"></button><button class="btn danger" id="askYes"></button></div></div></div>
 <div id="settings" class="ov dim hidden"><div class="panel wide" id="setBox" role="dialog" aria-label="Settings"></div></div>
 
 <div id="chapterCard" class="ov hidden"><div id="ccNum">TAPE 1</div><div id="ccEra">Today</div><div id="ccTitle">The North Woods</div></div>
@@ -441,7 +444,7 @@ const ZONES = {
 const N = 'narrator', A = 'arlo', J = 'juni', Y = 'yeti', E = 'edda', T = 'tip';
 const CH = [
   { zone: 'forest', era: 'Today', title: 'The North Woods',
-    intro: [[A, "Day 212 of looking for the yeti. Subscribers: 41. Hi, Mom."], [J, "Arlo, the ranger closed the north woods. There's a storm coming. Come home."], [A, "Dad saw it here, Juni. Right on this ridge, thirty years ago. Everybody laughed at him."], [A, "One clear photo and nobody ever laughs at him again."], [J, "And if there's nothing out there?"], [A, "Then I'll be home for dinner. Probably."], [T, "Space to jump. In the air, hold ← or → to flip, and ↓ to grab. Land with your skis flat to the slope. Grab the glowing shards."]],
+    intro: [[A, "Day 212 of looking for the yeti. Subscribers: 41. Hi, Mom."], [J, "Arlo, the ranger closed the north woods. There's a storm coming. Come home."], [A, "Dad saw it here, Juni. Right on this ridge, thirty years ago. Everybody laughed at him."], [A, "One clear photo and nobody ever laughs at him again."], [J, "And if there's nothing out there?"], [A, "Then I'll be home for dinner. Probably."]],
     stages: [{ kind: 'run', len: 40000, name: 'Ranger Road' },
       { kind: 'run', len: 44000, name: 'Old Logging Trail', before: [[N, "Tracks in the snow. Each one is as long as Arlo's skis, and they're fresh."], [A, "Okay. Okay okay okay. Camera on."]] },
       { kind: 'chase', len: 36000, name: 'Chase: Big Footprints', before: [[N, "Something huge and white bursts out of the pines ahead."], [A, "THAT'S HIM! Don't lose him, don't lose him!"], [T, "Keep the yeti close. If he gets too far ahead, he escapes."]] }],
@@ -1398,17 +1401,19 @@ function cloudPush() {
     if (remote && remote.save && (remote.save.savedAt || 0) > (save.savedAt || 0)) {
       save = Object.assign(freshSave(), remote.save); if (remote.runStats) runStats = remote.runStats;
       store.set('hourstone_save', save); store.set('hourstone_run', runStats);
-      if (state === 'title') $('bCont').disabled = $('bFree').disabled = !save.told.welcome; else if (state === 'hub') hubStats();
+      if (state === 'title') titleButtons(); else if (state === 'hub') hubStats();
     } else if (save.savedAt) cloudPush();
     cloud.on = true; cloudNote();
   } catch (e) { /* no account storage here: keep the browser save */ }
 })();
 const tapeOpen = ci => ci === 0 || !!save.best[(ci - 1) + '-2'];
 const stageOpen = (ci, si) => tapeOpen(ci) && (si === 0 || !!save.best[ci + '-' + (si - 1)]);
+const hasSave = () => !!(save.told.welcome || save.told.i0 || Object.keys(save.best).length);
+function titleButtons() { const has = hasSave(); $('bCont').disabled = $('bFree').disabled = !has; $('bCont').classList.toggle('go', has); $('bPlay').classList.toggle('go', !has); if (state === 'title') (has ? $('bCont') : $('bPlay')).focus({ preventScroll: true }); }
 function startTitle() {
   state = 'title'; buildLevel(0, 2); demo = true; P.hearts = 99; respawn(true); cam.x = P.x - 600; cam.y = P.y - 410; /* the title runs a chase, so the yeti is on screen from the start */
   ['hud', 'touch', 'dlg', 'lbTop', 'results', 'fail', 'pause', 'ending', 'chapterCard'].forEach(i => show(i, false)); hideHub(); show('title', true);
-  $('bCont').disabled = $('bFree').disabled = !save.told.welcome;
+  titleButtons();
 }
 function startChapter(ci) {
   show('title', false); hideHub(); demo = false;
@@ -1663,8 +1668,9 @@ function startHub(from) {
   ['title', 'fail', 'results', 'pause', 'chapterCard', 'ending', 'dlg', 'lbTop', 'hud', 'hubPanel', 'hubPrompt'].forEach(i => show(i, false));
   buildHub(); demo = false; state = 'hub'; P.hearts = 3; P.crash = 0; P.inv = 0; P.hv = 0; P.face = 1; P.walkT = 0; P.rot = 0; P.trick = 0; P.t = P.t || 0;
   P.x = from == null ? 200 : HUBX.door(from); P.y = baseAt(P.x); cam.x = Math.max(0, P.x - 400); cam.y = P.y - 540 * 0.62; L.near = null; L.nearTxt = '';
-  show('hubHud', true); show('touch', isTouch); $('tJ').textContent = 'Enter'; hubStats();
+  show('hubHud', true); show('touch', isTouch); $('tJ').textContent = 'Enter'; hubStats(); welcomeCheck();
 }
+function welcomeCheck() { if (!save.told.welcome && state === 'hub') { save.told.welcome = 1; persist(); hubDialog(WELCOME); } }
 function backToHub() { state = 'hub'; show('hubHud', true); show('touch', isTouch); hubStats(); }
 function hubDialog(lines, cb) { show('hubHud', false); show('hubPrompt', false); show('touch', false); dialog(lines, () => { if (cb) cb(); else backToHub(); }); }
 function hubTargets() {
@@ -1689,7 +1695,7 @@ function hubAct() {
   else if (t.kind === 'juni') { const first = !save.told.welcome; save.told.welcome = 1; persist(); hubDialog(first ? WELCOME : [JTIPS[(save.tipI = ((save.tipI || 0) + 1)) % JTIPS.length]]); }
   else if (t.kind === 'shop') { if (save.told.dawa) openShop(); else { save.told.dawa = 1; persist(); hubDialog(DAWA_INTRO, openShop); } }
 }
-const WELCOME = [[J, "Arlo, you made it to Basecamp. Radio check: can you hear me?"], [A, "Loud and clear. Day 212. Still no yeti."], [J, "Then start at the first door. Every stage has a gold, silver and bronze time, so go back and beat them whenever you like."], [T, "Left and right to walk, up at a door to go in. There are pinecones lying around camp, so look around."]];
+const WELCOME = [[J, "Arlo, you made it to Basecamp. Radio check: can you hear me?"], [A, "Loud and clear. Day 212. Still no yeti."], [J, "Every door here is a tape. Every stage has a gold, silver and bronze time, so come back and beat them whenever you like."], [T, "Left and right to walk, up at a door to go in. There are pinecones lying around camp, so look around."]];
 const JTIPS = [[J, "Gold times need nearly top speed. Tuck on the flats and take every kicker."], [J, "Chase stages count for medals too. Don't brake. The yeti isn't going to slow down for you."], [J, "Dawa will trade you a yeti-fur parka for twelve pinecones. I've found two. Don't tell him."], [J, "Medals pay bonus shards, once per medal. Faster is always worth it."], [J, "Land flips! Every flip is a lucky roll for your album. Doubles and triples find the rare stuff."], [J, "Every trick charges your boost. Hold Shift to burn it. Mixing up your tricks charges it faster."]];
 const DAWA_INTRO = [['dawa', "Parkas by the door. Pay in shards, or bring me twelve pinecones for the fur one."], [A, "Twelve? Is that a lot?"], ['dawa', "Depends how well you look."]];
 
@@ -1742,6 +1748,12 @@ function nextLine() {
 }
 function advance() { if (dshown < dfull.length) { dshown = dfull.length; $('dlgText').textContent = dfull; } else { sfx.blip(); nextLine(); } }
 function typeTick(dt) { if (dshown < dfull.length) { dtimer += dt; while (dtimer > 0.018 && dshown < dfull.length) { dtimer -= 0.018; dshown++; } $('dlgText').textContent = dfull.slice(0, dshown); } }
+
+/* ================= yes / no ================= */
+let askPrev = 'title', askYes = null;
+function ask(h, text, yes, no, cb) { askPrev = state; state = 'ask'; askYes = cb; $('askH').textContent = h; $('askP').textContent = text; $('askYes').textContent = yes; $('askNo').textContent = no; show('ask', true); $('askNo').focus(); }
+function askClose(ok) { if (state !== 'ask') return; show('ask', false); state = askPrev; if (ok && askYes) askYes(); else if (state === 'title') titleButtons(); }
+$('askYes').onclick = () => askClose(true); $('askNo').onclick = () => askClose(false);
 
 /* ================= settings ================= */
 const OFFON = v => v ? 'On' : 'Off', PCT = v => v ? Math.round(v * 100) + '%' : 'Off';
@@ -1797,6 +1809,7 @@ addEventListener('keydown', e => {
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
   keys[e.code] = true;
   if (state === 'settings') { settingsKey(e); return; }
+  if (state === 'ask') { if (e.code === 'Escape') askClose(false); else if (e.code === 'Space' && document.activeElement && document.activeElement.tagName === 'BUTTON') document.activeElement.click(); return; }
   if (e.repeat) return;
   if (state === 'dialog' && ['Space', 'Enter', 'KeyZ', 'ArrowRight'].includes(e.code)) { advance(); return; }
   if (state === 'reel' && ['Space', 'Enter'].includes(e.code) && $('reelTrack').querySelector('.hit')) { endReel(); return; }
@@ -1827,7 +1840,8 @@ $('pRestart').onclick = () => { show('pause', false); if (L.free) startFree(L.ci
 $('pQuit').onclick = () => startHub(L.ci >= 0 ? L.ci : undefined);
 $('bMute2').onclick = () => { audioInit(); setMute(!AU.muted); }; $('bHubMenu').onclick = () => startTitle(); $('bAlbum').onclick = () => { if (state === 'hub') openAlbum(); };
 $('bMute').onclick = () => { audioInit(); setMute(!AU.muted); };
-$('bPlay').onclick = () => { audioInit(); save = freshSave(); runStats = { time: 0, shards: 0, crashes: 0 }; save.told.welcome = 1; persist(); startHub(); hubDialog(WELCOME); };
+function newGame() { save = freshSave(); runStats = { time: 0, shards: 0, crashes: 0 }; save.told.i0 = 1; persist(); startChapter(0); } /* the first run starts on the snow; Basecamp says hello the first time you get there */
+$('bPlay').onclick = () => { audioInit(); if (hasSave()) ask('Start over?', 'This erases your medals, times, sketchbook, pinecones and parkas, here and in your Claude account.', 'Erase and start over', 'Keep my progress', newGame); else newGame(); };
 { let taps = 0, tt = 0; document.querySelector('#title h1').addEventListener('click', () => { const n = performance.now(); taps = n - tt < 600 ? taps + 1 : 1; tt = n; if (taps >= 5) { taps = 0; devOpen(); } }); } /* five quick taps on the title opens developer mode */
 $('bCont').onclick = () => { audioInit(); startHub(); }; $('bFree').onclick = () => enterFree(0);
 $('resNext').onclick = () => nextAfterResults();
