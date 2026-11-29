@@ -1326,7 +1326,11 @@ function setMute(m) { AU.muted = m; store.set('hourstone_mute', m); if (AU.m) AU
 const PARK = {
   orange: { n: 'Patrol orange', c: '#ff7a1a', s: '#ffd23f', a: '#b84b0a', p: 0 }, glacier: { n: 'Glacier blue', c: '#3f8fdc', s: '#d6f1ff', a: '#1f5a98', p: 60 },
   pine: { n: 'Pine green', c: '#2f7a55', s: '#e8d9a0', a: '#1d4a35', p: 80 }, violet: { n: 'Dusk violet', c: '#8a5bd6', s: '#ffb7e6', a: '#4f2f94', p: 100 },
-  gold: { n: 'Gold shell', c: '#e9b73a', s: '#fff3c4', a: '#8a6414', p: 200 }, fur: { n: 'Yeti fur', c: '#eef3f8', s: '#9fdcff', a: '#7f98b0', p: 0, cones: 12 }
+  gold: { n: 'Gold shell', c: '#e9b73a', s: '#fff3c4', a: '#8a6414', p: 200 },
+  woods: { n: 'Woodcutter check', c: '#b8322a', s: '#2b2b2b', a: '#6e1a14', set: 0 }, ochre: { n: 'Cave painter', c: '#c0703a', s: '#f2d38a', a: '#6e3518', set: 1 },
+  slicker: { n: 'Rain slicker', c: '#f2c230', s: '#2f5e8c', a: '#9a7a10', set: 2 }, wool: { n: 'Mammoth wool', c: '#8a5a3a', s: '#efe2c8', a: '#4e3220', set: 3 },
+  fern: { n: 'Fern camo', c: '#4f8a3a', s: '#ffcf3f', a: '#2d5220', set: 4 }, ember: { n: 'Ember', c: '#e0482a', s: '#ffcf3f', a: '#7a1a0c', set: 5 },
+  fur: { n: 'Yeti fur', c: '#eef3f8', s: '#9fdcff', a: '#7f98b0', p: 0, cones: 12 }
 };
 /* player settings (the settings panel edits these) */
 const buzz = ms => { if (settings.vibrate && isTouch && navigator.vibrate && !demo) try { navigator.vibrate(ms); } catch (e) {} };
@@ -1462,7 +1466,7 @@ function finishStage() {
   const find = rollFind(RW[med], L.ci), allF = L.finds.concat(find), newF = allF.filter(f => f.isNew);
   const last = L.si === CH[L.ci].stages.length - 1; persist();
   $('resTitle').textContent = L.S.name; $('rank').textContent = rank; $('resCap').textContent = 'Frame grab, ' + fmt(L.time) + '. Tape ' + (L.ci + 1) + ', ' + L.C.era + '.';
-  $('resNote').textContent = (newF.length ? 'New in the sketchbook: ' + newF.map(f => f.it.name + ' (' + RARITY[f.it.r].toLowerCase() + ')').join(', ') + '. ' : 'Nothing new for the sketchbook this time. ') + (med > pm ? MEDAL[med] + ' medal earned. ' : newBest && prev && prev.time ? 'New best time. ' : '') + (med < 3 ? MEDAL[med + 1] + ' needs ' + fmt(par[2 - med]) + ' or less.' : med > pm ? '' : 'Gold again. Nothing left to beat but your own time.');
+  $('resNote').textContent = (newF.length ? 'New in the sketchbook: ' + newF.map(f => f.it.name + ' (' + RARITY[f.it.r].toLowerCase() + ')').join(', ') + '. ' + (newF.some(f => f.page) ? 'A page is full, so Dawa has a parka for you. ' : '') : 'Nothing new for the sketchbook this time. ') + (med > pm ? MEDAL[med] + ' medal earned. ' : newBest && prev && prev.time ? 'New best time. ' : '') + (med < 3 ? MEDAL[med + 1] + ' needs ' + fmt(par[2 - med]) + ' or less.' : med > pm ? '' : 'Gold again. Nothing left to beat but your own time.');
   { const t = document.createElement('canvas'); t.width = 640; t.height = Math.round(640 * cvs.height / cvs.width); t.getContext('2d').drawImage(cvs, 0, 0, t.width, t.height); $('resPhoto').src = t.toDataURL('image/jpeg', 0.82); }
   $('resStats').innerHTML = `<span>Time</span><span>${fmtT(L.time)}</span><span>Medal</span><span class="mrow m${med}">${MEDAL[med]}</span><span>Shards</span><span>${L.got} of ${tot}</span><span>Tricks landed</span><span>${L.tricks}${L.maxCombo > 1 ? ', best combo ' + L.maxCombo : ''}</span><span>Crashes</span><span>${L.crashes}</span><span>Shards earned</span><span>+${gain} shards</span><span>Sketchbook finds</span><span>${allF.length}${allF.length > 1 ? ', ' + (allF.length - 1) + ' from flips' : ''}</span>`;
   $('resNext').textContent = last ? 'Back to basecamp' : 'Next stage'; show('resHub', !last);
@@ -1499,12 +1503,13 @@ const GLYPH = {
   gem: '<polygon points="24,5 40,24 24,43 8,24"/>', star: '<polygon points="24,4 29,18 44,18 32,27 36,42 24,33 12,42 16,27 4,18 19,18"/>'
 };
 const albumCount = () => Object.keys(save.album).length;
+const pageN = z => ITEMS.filter((it, i) => it.zone === z && save.album[i]).length, pageDone = z => pageN(z) === ITEMS.filter(it => it.zone === z).length; /* a full page of an era earns a parka */
 function rollFind(weights, zone) {
   let r = Math.random() * weights.reduce((a, b) => a + b, 0), rar = 0; for (let i = 0; i < weights.length; i++) { r -= weights[i]; if (r < 0) { rar = i; break; } }
   const pool = ITEMS.map((it, i) => ({ it, i })).filter(o => o.it.r === rar && (zone == null || o.it.zone === zone));
   const pick = pool[Math.floor(Math.random() * pool.length)], isNew = !save.album[pick.i];
   save.album[pick.i] = (save.album[pick.i] || 0) + 1; if (!isNew) save.bank += DUPE[rar];
-  return { i: pick.i, it: pick.it, isNew, dupe: isNew ? 0 : DUPE[rar] };
+  return { i: pick.i, it: pick.it, isNew, dupe: isNew ? 0 : DUPE[rar], page: isNew && pageDone(pick.it.zone) };
 }
 const findTxt = f => f.it.name + ', ' + RARITY[f.it.r].toLowerCase() + (f.isNew ? '. New in the sketchbook.' : '. Already had it, +' + f.dupe + ' shards.');
 const END = {
@@ -1595,10 +1600,10 @@ function doodle(cv, idx, found) {
 }
 function openAlbum() {
   const rot = i => ((hash(i + 3) - 0.5) * 5).toFixed(1) + 'deg';
-  const zones = CH.map((C, z) => `<section><h3>${C.title}<small>${ITEMS.filter((it, i) => it.zone === z && save.album[i]).length} of ${ITEMS.filter(it => it.zone === z).length}</small></h3><div class="notes">${ITEMS.map((it, i) => ({ it, i })).filter(o => o.it.zone === z).map(({ it, i }) => save.album[i]
+  const zones = CH.map((C, z) => `<section><h3>${C.title}<small>${pageDone(z) ? 'Page full, parka earned' : pageN(z) + ' of ' + ITEMS.filter(it => it.zone === z).length}</small></h3><div class="notes">${ITEMS.map((it, i) => ({ it, i })).filter(o => o.it.zone === z).map(({ it, i }) => save.album[i]
     ? `<div class="note" style="--r:${rot(i)}"><canvas width="240" height="180" data-i="${i}" data-f="1"></canvas><b>${it.name}</b><small class="q${it.r}">${RARITY[it.r].toLowerCase()}${save.album[i] > 1 ? ', \u00d7' + save.album[i] : ''}</small><small class="pc">${pct(itemOdds(i))} a flip</small></div>`
     : `<div class="note no"><canvas width="240" height="180" data-i="${i}"></canvas><b>Not spotted yet</b><small>${RARITY[it.r].toLowerCase()}</small><small class="pc">${pct(itemOdds(i))} a flip</small></div>`).join('')}</div></section>`).join('');
-  panel(`<div class="top"><h2>Arlo’s sketchbook</h2><span class="cnt">${albumCount()} of ${ITEMS.length} drawn</span></div><p>Everything I’ve spotted while chasing him. Landing flips helps: the bigger the flip, the rarer the find. Spares turn into shards.</p><table class="odt"><tr><th></th>${RARITY.map(r => `<th>${r.toLowerCase()}</th>`).join('')}</tr>${[1, 2, 3, 4].map(n => { const o = findOdds(n, false); return `<tr><th>${['One flip', 'Double flip', 'Triple flip', 'Quadruple flip'][n - 1]}</th>${o.r.map(p => `<td>${pct(p)}</td>`).join('')}</tr>`; }).join('')}</table><div class="book">${zones}</div><div class="row"><button class="btn" id="hpClose">Close the book</button></div>`, 'paper');
+  panel(`<div class="top"><h2>Arlo’s sketchbook</h2><span class="cnt">${albumCount()} of ${ITEMS.length} drawn</span></div><p>Everything I’ve spotted while chasing him. Landing flips helps: the bigger the flip, the rarer the find. Spares turn into shards, and a full page gets a parka from Dawa.</p><table class="odt"><tr><th></th>${RARITY.map(r => `<th>${r.toLowerCase()}</th>`).join('')}</tr>${[1, 2, 3, 4].map(n => { const o = findOdds(n, false); return `<tr><th>${['One flip', 'Double flip', 'Triple flip', 'Quadruple flip'][n - 1]}</th>${o.r.map(p => `<td>${pct(p)}</td>`).join('')}</tr>`; }).join('')}</table><div class="book">${zones}</div><div class="row"><button class="btn" id="hpClose">Close the book</button></div>`, 'paper');
   $('hpBox').querySelectorAll('canvas[data-i]').forEach(c => doodle(c, +c.dataset.i, !!c.dataset.f));
 }
 
@@ -1632,13 +1637,14 @@ function startReel(f, odds, flips) {
     hit.style.setProperty('--hc', col); hit.classList.add('hit'); if (r >= 2) hit.classList.add('shine');
     const res = $('reelRes'); res.classList.add('show');
     if (f) {
-      res.innerHTML = `<b class="q${r}">${f.it.name}</b>, ${RARITY[r].toLowerCase()}. ${f.isNew ? 'New in the sketchbook.' : 'A spare, +' + f.dupe + ' shards.'}`;
+      res.innerHTML = `<b class="q${r}">${f.it.name}</b>, ${RARITY[r].toLowerCase()}. ${f.isNew ? 'New in the sketchbook.' : 'A spare, +' + f.dupe + ' shards.'}` + (f.page ? `<br>Page complete: ${CH[f.it.zone].title}. Dawa has a parka for you.` : '');
       const n = [6, 10, 16, 26, 40][r], wrap = $('reelWrap');
       for (let i = 0; i < n; i++) { const c = document.createElement('i'), a = Math.random() * TAU, d = 80 + Math.random() * (r >= 3 ? 260 : 150); c.className = 'conf'; c.style.cssText = `--cc:${[col, '#fff', '#ffcf3f', col][i % 4]};--dx:calc(-50% + ${Math.cos(a) * d}px);--dy:calc(-50% + ${Math.sin(a) * d * 0.6}px);--rot:${(Math.random() * 720 - 360) | 0}deg`; wrap.appendChild(c); setTimeout(() => c.remove(), 1100); }
       if (r >= 3) { const bu = $('reelBurst'); bu.style.setProperty('--bc', r === 4 ? 'rgba(255,122,217,.35)' : 'rgba(255,207,63,.35)'); bu.classList.add('on'); const fl = $('flash'); fl.style.setProperty('--fc', r === 4 ? '#ffb3ec' : '#fff3c4'); fl.classList.remove('go'); void fl.offsetWidth; if (settings.flashes) fl.classList.add('go'); shake = 0.6; [523, 659, 784, 1047, 1319, 1568].forEach((q, i) => tone(q, 0.25, 'triangle', 0.05, 0, AU.ac && AU.ac.currentTime + i * 0.07)); }
       else (r >= 2 ? sfx.trick : sfx.shard)();
     } else { res.textContent = (L.dry >= 2 ? 'Nothing this time. Your next flip is a sure find.' : 'Nothing this time. Land another flip.'); tone(300, 0.2, 'triangle', 0.04, 200); }
-    reelT = setTimeout(endReel, f ? (r >= 3 ? 2200 : 1200) : 700);
+    if (f && f.page) setTimeout(() => sfx.clear(), 300);
+    reelT = setTimeout(endReel, f ? (r >= 3 || f.page ? 2400 : 1200) : 700);
   }, dur + 80);
 }
 function endReel() {
@@ -1696,7 +1702,7 @@ function hubAct() {
   else if (t.kind === 'shop') { if (save.told.dawa) openShop(); else { save.told.dawa = 1; persist(); hubDialog(DAWA_INTRO, openShop); } }
 }
 const WELCOME = [[J, "Arlo, you made it to Basecamp. Radio check: can you hear me?"], [A, "Loud and clear. Day 212. Still no yeti."], [J, "Every door here is a tape. Every stage has a gold, silver and bronze time, so come back and beat them whenever you like."], [T, "Left and right to walk, up at a door to go in. There are pinecones lying around camp, so look around."]];
-const JTIPS = [[J, "Gold times need nearly top speed. Tuck on the flats and take every kicker."], [J, "Chase stages count for medals too. Don't brake. The yeti isn't going to slow down for you."], [J, "Dawa will trade you a yeti-fur parka for twelve pinecones. I've found two. Don't tell him."], [J, "Medals pay bonus shards, once per medal. Faster is always worth it."], [J, "Land flips! Every flip is a lucky roll for your album. Doubles and triples find the rare stuff."], [J, "Every trick charges your boost. Hold Shift to burn it. Mixing up your tricks charges it faster."]];
+const JTIPS = [[J, "Fill a whole page of your sketchbook and Dawa will sew you a parka to match it."], [J, "Gold times need nearly top speed. Tuck on the flats and take every kicker."], [J, "Chase stages count for medals too. Don't brake. The yeti isn't going to slow down for you."], [J, "Dawa will trade you a yeti-fur parka for twelve pinecones. I've found two. Don't tell him."], [J, "Medals pay bonus shards, once per medal. Faster is always worth it."], [J, "Land flips! Every flip is a lucky roll for your album. Doubles and triples find the rare stuff."], [J, "Every trick charges your boost. Hold Shift to burn it. Mixing up your tricks charges it faster."]];
 const DAWA_INTRO = [['dawa', "Parkas by the door. Pay in shards, or bring me twelve pinecones for the fur one."], [A, "Twelve? Is that a lot?"], ['dawa', "Depends how well you look."]];
 
 /* panels */
@@ -1720,14 +1726,14 @@ function launch(ci, si) {
 function openShop() {
   const rows = Object.keys(PARK).map(id => {
     const p = PARK[id], own = save.owned.includes(id), eq = save.parka === id, nC = save.cones.length;
-    const can = own || (p.cones ? nC >= p.cones : save.bank >= p.p);
-    const st = eq ? 'Wearing' : own ? 'Wear' : p.cones ? (nC >= p.cones ? 'Claim' : nC + ' of ' + p.cones + ' pinecones') : p.p + ' shards';
-    return `<button class="prow" data-p="${id}" ${!can || eq ? 'disabled' : ''}><i style="background:${p.c}"></i><span><b>${p.n}</b><br><small>${p.cones ? 'Free for twelve pinecones' : p.p ? 'Costs ' + p.p + ' shards' : 'Standard issue'}</small></span><em>${st}</em></button>`;
+    const set = p.set != null, can = own || (set ? pageDone(p.set) : p.cones ? nC >= p.cones : save.bank >= p.p);
+    const st = eq ? 'Wearing' : own ? 'Wear' : set ? (pageDone(p.set) ? 'Claim' : pageN(p.set) + ' of 6 drawn') : p.cones ? (nC >= p.cones ? 'Claim' : nC + ' of ' + p.cones + ' pinecones') : p.p + ' shards';
+    return `<button class="prow" data-p="${id}" ${!can || eq ? 'disabled' : ''}><i style="background:${p.c}"></i><span><b>${p.n}</b><br><small>${set ? 'Fill the sketchbook page for ' + CH[p.set].title : p.cones ? 'Free for twelve pinecones' : p.p ? 'Costs ' + p.p + ' shards' : 'Standard issue'}</small></span><em>${st}</em></button>`;
   }).join('');
   panel(`<div class="top"><h2>Dawa's outfitters</h2><span class="bank">${save.bank}</span></div><p>Parkas change how Arlo looks on the mountain, not how he skis.</p><div>${rows}</div><div class="row"><button class="btn" id="hpClose">Back to camp</button></div>`);
   $('hpBox').querySelectorAll('.prow').forEach(b => b.onclick = () => {
     const id = b.dataset.p, p = PARK[id];
-    if (!save.owned.includes(id)) { if (!p.cones) save.bank -= p.p; save.owned.push(id); sfx.clear(); }
+    if (!save.owned.includes(id)) { if (!p.cones && p.set == null) save.bank -= p.p; save.owned.push(id); sfx.clear(); }
     save.parka = id; persist(); openShop();
   });
 }
