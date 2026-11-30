@@ -1,22 +1,37 @@
-# Hourstone
+# everything-slop
 
-Side-scrolling arcade ski adventure in one file: `hourstone/index.html` (no build step). See README.md for the
-full feature list (Basecamp hub, eras, medals, sketchbook, tricks, settings, saves, free ride).
-New save fields must have defaults in `freshSave()`. Keep the flip reel honest: filler cards follow the real odds
-and nothing is planted next to the stop (no near-miss teasing).
+Diego's browser games, one folder per game, no build step. The current game is **Hourstone**
+(`hourstone/index.html`): a side-scrolling arcade ski adventure in one large file. Arlo Finch chases a yeti through six
+eras. README.md has the full feature list.
 
-## Testing
+## Working in the code
+- Use the code map (below) or search for a name such as `freshSave`, `PACE`, `crashTip` or `TRICKS`. Don't read
+  `hourstone/index.html` top to bottom: it's over 250 KB.
+- Saves also sync to the player's Claude account. New save fields must have defaults in `freshSave()`. Never rename or
+  drop an existing field, or old saves break.
+- Keep the flip reel honest: filler cards follow the real odds, nothing is planted next to the stop, and there's no
+  near-miss teasing.
+- Assists that change game speed also scale the stage clock, so medals stay fair.
+- Original characters only, with no existing game or film IP.
+
+## Look
+Camcorder overlay, because Arlo films everything: viewfinder corners, REC timecode and battery in play, letterbox
+subtitles for story, a printed frame grab for results, and chapters as tapes. Fonts: Big Shoulders Display (titles),
+Hanken Grotesk (reading), VT323 (camcorder readouts).
+
+## Testing (must pass before publishing)
 `cd tools && npm install`, then `bash hourstone-regress.sh` (every feature test) and `node hourstone-bot.js`.
-`node hourstone-shots.js [--mobile]` screenshots every screen. `tools/hs-fonts.js` serves the fonts from npm
-(Google Fonts is blocked in the cloud sandbox).
+`node hourstone-shots.js [--mobile]` screenshots every screen; check the phone shots too. `tools/hs-fonts.js` serves
+the fonts from npm, because Google Fonts is blocked in the cloud sandbox.
 
-## graphify
+## Code map (graphify)
+- When graphify-out/graph.json exists, run `graphify query "<question>"` before your first grep or file read, and
+  put this rule in every subagent prompt that explores code. Use `graphify path "<A>" "<B>"` for how two things
+  connect, `graphify explain "<concept>"` for one concept, and `graphify section "<heading>"` for a Markdown section.
+  Read raw files only for lines the graph has already located.
+- After changing code, run `graphify update .` (no API cost).
+- graphify-out/ isn't committed. `.claude/graphify-start.sh` rebuilds it at the start of every session; if
+  `graphify` is missing, run that script.
 
-This project has a knowledge graph at graphify-out/ with god nodes, community structure, and cross-file relationships.
-
-Rules:
-- When graphify-out/graph.json exists, run `graphify query "<question>"` before your first grep, search or source-file read for a codebase question, and put this rule in every subagent prompt that explores code. Read raw files only for lines the graph or an earlier read already located. Use `graphify path "<A>" "<B>"` for relationships and `graphify explain "<concept>"` for focused concepts. When the answer is under a Markdown heading, `graphify section "<heading>"` prints that section's text, so the .md need not be opened. These return a scoped subgraph, usually much smaller than GRAPH_REPORT.md or raw grep output.
-- If graphify-out/wiki/index.md exists, use it for broad navigation instead of raw source browsing.
-- Read graphify-out/GRAPH_REPORT.md only for broad architecture review or when query/path/explain do not surface enough context.
-- After modifying code, run `graphify update .` to keep the graph current (AST-only, no API cost).
-- graphify-out/ is not committed: `.claude/graphify-start.sh` installs graphify and rebuilds the map at the start of every session. If `graphify` is missing, run that script.
+## Keep this file short
+Add a line when Diego has to repeat an instruction. Put feature details in README.md, not here.
