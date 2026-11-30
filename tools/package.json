@@ -1,15 +1,11 @@
 {
-  "name": "frostpeak-tools",
+  "name": "hourstone-tools",
   "private": true,
-  "description": "Test and screenshot helpers for Frostpeak Frontier. The game itself needs no install or build.",
+  "description": "Test and screenshot helpers for Hourstone. The game itself needs no install or build.",
   "scripts": {
-    "check": "node check.js",
-    "shots": "node screenshot.js"
-  },
-  "devDependencies": {
-    "@fontsource/barlow-condensed": "5.0.13",
-    "@fontsource/literata": "5.0.20",
-    "three": "0.128.0"
+    "regress": "bash hourstone-regress.sh",
+    "bot": "node hourstone-bot.js",
+    "shots": "node hourstone-shots.js"
   },
   "dependencies": {
     "@fontsource/atkinson-hyperlegible": "^5.3.0",
