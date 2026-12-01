@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Ember Fitness</title>
+  <meta name="description" content="Track calories eaten and burned, scan food, connect your watch and get AI workouts.">
+  <meta name="theme-color" content="#14110f">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div>
+      <h1 class="brand">Ember</h1>
+      <p class="date" id="todayLabel"></p>
+    </div>
+    <div class="top-actions">
+      <button class="hr-chip" id="hrChip" hidden aria-label="Live heart rate">
+        <span class="heart">♥</span><span id="hrChipVal">--</span>
+      </button>
+      <button class="icon-btn" id="settingsBtn" aria-label="Settings">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7Zm7.43-2.53c.04-.32.07-.64.07-.97s-.03-.66-.07-1l2.11-1.63a.5.5 0 0 0 .12-.64l-2-3.46a.5.5 0 0 0-.61-.22l-2.49 1a7.3 7.3 0 0 0-1.69-.98l-.38-2.65A.5.5 0 0 0 14 2h-4a.5.5 0 0 0-.49.42l-.38 2.65c-.61.25-1.17.58-1.69.98l-2.49-1a.5.5 0 0 0-.61.22l-2 3.46a.5.5 0 0 0 .12.64L4.57 11c-.04.34-.07.67-.07 1s.03.65.07.97l-2.11 1.66a.5.5 0 0 0-.12.64l2 3.46c.12.22.39.3.61.22l2.49-1.01c.52.4 1.08.73 1.69.98l.38 2.65c.05.24.25.42.49.42h4c.25 0 .45-.18.49-.42l.38-2.65c.61-.25 1.17-.58 1.69-.98l2.49 1.01c.22.08.49 0 .61-.22l2-3.46a.5.5 0 0 0-.12-.64l-2.11-1.66Z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <!-- TODAY -->
+    <section class="view" id="view-today" data-view="today">
+      <div class="card ring-card">
+        <div class="ring-wrap">
+          <svg viewBox="0 0 120 120" class="ring" aria-hidden="true">
+            <circle cx="60" cy="60" r="52" class="ring-track"/>
+            <circle cx="60" cy="60" r="52" class="ring-fill" id="ringFill"/>
+          </svg>
+          <div class="ring-center">
+            <span class="ring-num" id="remainingNum">0</span>
+            <span class="ring-label" id="remainingLabel">kcal left</span>
+          </div>
+        </div>
+        <div class="equation">
+          <div><span class="eq-num" id="goalNum">0</span><span class="eq-label">Goal</span></div>
+          <span class="eq-op">−</span>
+          <div><span class="eq-num" id="eatenNum">0</span><span class="eq-label">Eaten</span></div>
+          <span class="eq-op">+</span>
+          <div><span class="eq-num accent" id="burnedNum">0</span><span class="eq-label">Burned</span></div>
+        </div>
+      </div>
+
+      <div class="card macros">
+        <div class="macro" data-macro="protein"><div class="macro-head"><span>Protein</span><span id="proteinTxt">0 / 0 g</span></div><div class="bar"><i id="proteinBar"></i></div></div>
+        <div class="macro" data-macro="carbs"><div class="macro-head"><span>Carbs</span><span id="carbsTxt">0 g</span></div><div class="bar"><i id="carbsBar"></i></div></div>
+        <div class="macro" data-macro="fat"><div class="macro-head"><span>Fat</span><span id="fatTxt">0 g</span></div><div class="bar"><i id="fatBar"></i></div></div>
+      </div>
+
+      <div class="quick">
+        <button class="quick-btn" data-go="food" data-mode="barcode"><span class="q-ico">▥</span>Scan barcode</button>
+        <button class="quick-btn" data-go="food" data-mode="photo"><span class="q-ico">◉</span>Snap a meal</button>
+        <button class="quick-btn" data-go="coach"><span class="q-ico">✦</span>Get a workout</button>
+      </div>
+
+      <div class="section-head"><h2>Today's log</h2><span class="muted" id="logCount"></span></div>
+      <ul class="log" id="logList"></ul>
+      <p class="empty" id="logEmpty">Nothing logged yet. Scan a barcode or snap your first meal.</p>
+    </section>
+
+    <!-- FOOD -->
+    <section class="view" id="view-food" data-view="food" hidden>
+      <div class="seg" role="tablist">
+        <button role="tab" class="seg-btn active" data-food-mode="barcode">Barcode</button>
+        <button role="tab" class="seg-btn" data-food-mode="photo">Photo</button>
+        <button role="tab" class="seg-btn" data-food-mode="describe">Describe</button>
+      </div>
+
+      <div class="food-pane" data-pane="barcode">
+        <div class="scanner" id="scanner">
+          <video id="scanVideo" playsinline muted></video>
+          <div class="scan-frame"><span></span></div>
+          <div class="scanner-idle" id="scannerIdle">
+            <p>Point your camera at a barcode</p>
+            <button class="btn primary" id="startScanBtn">Start camera</button>
+          </div>
+        </div>
+        <form class="row" id="manualBarcodeForm">
+          <input id="manualBarcode" inputmode="numeric" pattern="[0-9]{6,14}" placeholder="Or type the barcode number" aria-label="Barcode number">
+          <button class="btn" type="submit">Look up</button>
+        </form>
+        <p class="hint">Nutrition data from Open Food Facts.</p>
+      </div>
+
+      <div class="food-pane" data-pane="photo" hidden>
+        <label class="drop" id="photoDrop">
+          <input type="file" accept="image/*" capture="environment" id="photoInput" hidden>
+          <img id="photoPreview" alt="" hidden>
+          <span class="drop-inner" id="photoPrompt"><span class="q-ico big">◉</span><b>Take or choose a photo</b><span class="muted">Claude estimates calories &amp; macros</span></span>
+        </label>
+        <input id="photoNote" placeholder="Optional: add details (e.g. “large bowl, extra cheese”)" aria-label="Photo details">
+        <button class="btn primary wide" id="analyzePhotoBtn" disabled>Analyze photo</button>
+      </div>
+
+      <div class="food-pane" data-pane="describe" hidden>
+        <textarea id="describeInput" rows="3" placeholder="e.g. 2 scrambled eggs, a slice of sourdough with butter and a flat white"></textarea>
+        <button class="btn primary wide" id="describeBtn">Estimate nutrition</button>
+      </div>
+
+      <div id="foodResult"></div>
+    </section>
+
+    <!-- COACH -->
+    <section class="view" id="view-coach" data-view="coach" hidden>
+      <div id="coachForm" class="card">
+        <h2 class="card-title">Build my workout</h2>
+        <div class="field"><span class="label">Goal</span>
+          <div class="chips" data-chip="goal">
+            <button class="chip active">Burn fat</button><button class="chip">Build muscle</button><button class="chip">Endurance</button><button class="chip">Mobility</button>
+          </div>
+        </div>
+        <div class="field"><span class="label">Time <b id="minutesVal">30</b> min</span>
+          <input type="range" min="10" max="90" step="5" value="30" id="minutesInput" aria-label="Workout length in minutes">
+        </div>
+        <div class="field"><span class="label">Equipment</span>
+          <div class="chips" data-chip="equipment">
+            <button class="chip active">None</button><button class="chip">Dumbbells</button><button class="chip">Full gym</button><button class="chip">Bands</button>
+          </div>
+        </div>
+        <div class="field"><span class="label">Level</span>
+          <div class="chips" data-chip="level">
+            <button class="chip">Beginner</button><button class="chip active">Intermediate</button><button class="chip">Advanced</button>
+          </div>
+        </div>
+        <input id="coachNotes" placeholder="Anything else? (e.g. sore knees, focus on legs)" aria-label="Extra notes for the coach">
+        <button class="btn primary wide" id="generateBtn">✦ Generate with Claude</button>
+      </div>
+      <div id="workoutOut"></div>
+    </section>
+
+    <!-- WATCH -->
+    <section class="view" id="view-watch" data-view="watch" hidden>
+      <div class="card watch-card">
+        <div class="hr-big"><span class="heart beat" id="hrHeart">♥</span><span id="hrBig">--</span><small>bpm</small></div>
+        <p class="muted center" id="watchStatus">Not connected</p>
+        <div class="zones" id="zoneBar" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="watch-stats">
+          <div><b id="zoneVal">—</b><span id="zoneLbl">Zone</span></div>
+          <div><b id="sessionKcal">0</b><span>kcal this session</span></div>
+          <div><b id="avgHr">—</b><span>avg bpm</span></div>
+        </div>
+        <button class="btn primary wide" id="connectBtn">Connect watch</button>
+        <button class="btn ghost wide" id="demoBtn">Try demo heart rate</button>
+        <p class="hint center" id="demoNote" hidden>Demo calories are for show and are not added to your day.</p>
+      </div>
+      <details class="card help">
+        <summary>Which watches work?</summary>
+        <p>Ember uses the standard Bluetooth <b>Heart Rate</b> profile. Works with watches and straps that broadcast heart rate: Garmin (turn on <i>Broadcast Heart Rate</i>), Polar, Coros, Suunto, Wahoo, Amazfit, most chest straps and arm bands.</p>
+        <p>Apple Watch and Fitbit don't broadcast heart rate to other apps. Use Chrome on Android, Windows, Mac or ChromeOS. On iPhone, open Ember in the free <b>Bluefy</b> browser.</p>
+        <p>Calories burned are estimated from heart rate, weight, age and sex (Keytel formula), so set your profile in Settings.</p>
+      </details>
+    </section>
+  </main>
+
+  <nav class="tabs" aria-label="Main">
+    <button class="tab active" data-tab="today"><span class="t-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M12 3.5A8.5 8.5 0 0 1 20.5 12H12Z" fill="currentColor"/></svg></span>Today</button>
+    <button class="tab" data-tab="food"><span class="t-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 8v8M11 8v8M14 8v8M17 8v8"/></svg></span>Food</button>
+    <button class="tab" data-tab="coach"><span class="t-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2.5l2.2 6.3 6.3 2.2-6.3 2.2L12 19.5l-2.2-6.3L3.5 11l6.3-2.2Z"/></svg></span>Coach</button>
+    <button class="tab" data-tab="watch"><span class="t-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.7c0 5.6-7.5 10.2-7.5 10.2Z"/></svg></span>Watch</button>
+  </nav>
+
+  <!-- Settings sheet -->
+  <dialog id="settings" class="sheet">
+    <form method="dialog" id="settingsForm">
+      <h2>Settings</h2>
+      <div class="grid2">
+        <label>Weight (kg)<input type="number" name="weight" min="30" max="300" step="0.1" required></label>
+        <label>Height (cm)<input type="number" name="height" min="120" max="230" required></label>
+        <label>Age<input type="number" name="age" min="13" max="100" required></label>
+        <label>Sex<select name="sex"><option value="m">Male</option><option value="f">Female</option></select></label>
+        <label>Daily calorie goal<input type="number" name="kcalGoal" min="1000" max="6000" step="10" required></label>
+        <label>Protein goal (g)<input type="number" name="proteinGoal" min="20" max="400" required></label>
+      </div>
+      <button type="button" class="btn ghost small" id="suggestGoalsBtn">Suggest goals from my profile</button>
+      <fieldset class="ai-box">
+        <legend>✦ AI features <span class="muted">(optional)</span></legend>
+        <p class="hint" style="margin-top:0">Meal photos, meal descriptions and the workout coach use Claude. Paste a Claude API key from <b>console.anthropic.com</b>. Barcode scanning and the watch work without one.</p>
+        <label>Claude API key
+          <input type="password" name="apiKey" placeholder="sk-ant-..." autocomplete="off">
+        </label>
+        <span class="hint">Kept only on this device and sent only to Anthropic. Each AI request costs a few cents on your account.</span>
+      </fieldset>
+      <div class="sheet-actions">
+        <button class="btn ghost" value="cancel" formnovalidate>Cancel</button>
+        <button class="btn primary" value="save" id="saveSettings">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="welcome" class="sheet">
+    <form method="dialog" class="welcome">
+      <img src="icon.svg" alt="" width="64" height="64">
+      <h2>Welcome to Ember</h2>
+      <ul>
+        <li><b>▥ Scan or snap</b> food to log calories and protein.</li>
+        <li><b>♥ Connect your watch</b> to count calories you burn.</li>
+        <li><b>✦ Ask Claude</b> for a workout made for you.</li>
+      </ul>
+      <button class="btn primary wide" value="setup">Set up my goals</button>
+      <button class="btn ghost wide" value="skip">Skip for now</button>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

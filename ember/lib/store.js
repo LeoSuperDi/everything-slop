@@ -1,0 +1,102 @@
+// Local-only persistence. Everything lives in this browser's localStorage.
+const KEY = "ember:v1";
+
+const DEFAULT_PROFILE = {
+  weight: 75, height: 175, age: 30, sex: "m",
+  kcalGoal: 2200, proteinGoal: 140, apiKey: "",
+};
+
+function load() {
+  try {
+    const raw = localStorage.getItem(KEY);
+    const data = raw ? JSON.parse(raw) : {};
+    return { profile: { ...DEFAULT_PROFILE, ...data.profile }, days: data.days || {} };
+  } catch {
+    return { profile: { ...DEFAULT_PROFILE }, days: {} };
+  }
+}
+
+const state = load();
+const listeners = new Set();
+
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* private mode / quota: keep in memory */ }
+  listeners.forEach((fn) => fn());
+}
+
+export const dayKey = (d = new Date()) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+export function today() {
+  const k = dayKey();
+  state.days[k] ??= { entries: [] };
+  return state.days[k];
+}
+
+export const profile = () => state.profile;
+export const onChange = (fn) => listeners.add(fn);
+
+export function updateProfile(patch) {
+  Object.assign(state.profile, patch);
+  save();
+}
+
+/** entry: {type:'food'|'workout', name, kcal, protein, carbs, fat, detail} */
+export function addEntry(entry) {
+  const clean = {
+    id: crypto.randomUUID?.() ?? String(Date.now() + Math.random()),
+    time: Date.now(),
+    type: entry.type,
+    name: String(entry.name || "Item").slice(0, 120),
+    detail: String(entry.detail || "").slice(0, 160),
+    kcal: Math.max(0, Math.round(+entry.kcal || 0)),
+    protein: Math.max(0, +(+entry.protein || 0).toFixed(1)),
+    carbs: Math.max(0, +(+entry.carbs || 0).toFixed(1)),
+    fat: Math.max(0, +(+entry.fat || 0).toFixed(1)),
+    // part of kcal already counted live from the watch, so totals don't count it twice
+    watchKcal: Math.min(Math.max(0, Math.round(+entry.watchKcal || 0)), Math.round(+entry.kcal || 0)),
+  };
+  today().entries.push(clean);
+  save();
+  return clean;
+}
+
+export function removeEntry(id) {
+  const t = today();
+  const i = t.entries.findIndex((e) => e.id === id);
+  if (i < 0) return null;
+  const [removed] = t.entries.splice(i, 1);
+  save();
+  return removed;
+}
+
+export function restoreEntry(entry) {
+  if (today().entries.some((e) => e.id === entry.id)) return;
+  today().entries.push(entry);
+  today().entries.sort((a, b) => a.time - b.time);
+  save();
+}
+
+/** Live watch calories accumulate into the day separately from logged workouts. */
+export function addActiveKcal(kcal) {
+  const t = today();
+  t.watchKcal = (t.watchKcal || 0) + kcal;
+  save();
+}
+
+/** Pure: totals for one day record. */
+export function sumDay(day) {
+  const sum = { eaten: 0, protein: 0, carbs: 0, fat: 0, burned: day?.watchKcal || 0 };
+  for (const e of day?.entries ?? []) {
+    if (e.type === "food") {
+      sum.eaten += e.kcal; sum.protein += e.protein; sum.carbs += e.carbs; sum.fat += e.fat;
+    } else {
+      sum.burned += e.kcal - (e.watchKcal || 0);
+    }
+  }
+  sum.burned = Math.round(sum.burned);
+  return sum;
+}
+
+export const totals = () => sumDay(state.days[dayKey()]);
+export const todayEntries = () => state.days[dayKey()]?.entries ?? [];
