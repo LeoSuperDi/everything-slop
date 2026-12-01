@@ -2,7 +2,7 @@ import * as store from "./lib/store.js";
 import { Watch, activeKcalPerMin, hrZone, bleSupported } from "./lib/watch.js";
 import { scanBarcode, lookupBarcode } from "./lib/barcode.js";
 import { analyzeFoodPhoto, analyzeFoodText, generateWorkout, UserError } from "./lib/claude.js";
-import { scaleFood, sumItems, suggestGoals, buildSteps, estimateWorkoutKcal } from "./lib/nutrition.js";
+import { scaleFood, sumItems, suggestGoals, buildSteps, estimateWorkoutKcal, isMinor, toUnit, fromUnit, bmi, weightsInRange, weightChange, logStreak } from "./lib/nutrition.js";
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -73,17 +73,26 @@ function renderSummary() {
   $("#burnedNum").textContent = t.burned.toLocaleString();
   const frac = budget > 0 ? Math.min(1, t.eaten / budget) : 1;
   const ring = $("#ringFill");
+  const teen = isMinor(p.age);
   ring.style.strokeDashoffset = RING * (1 - frac);
   ring.classList.toggle("over", left < 0);
+  ring.classList.toggle("teen", teen); // going over isn't shown as an alarm for under-18s
+  $("#teenNote").hidden = !teen;
 
-  $("#proteinTxt").textContent = `${r0(t.protein)} / ${p.proteinGoal} g`;
-  $("#proteinBar").style.width = Math.min(100, (t.protein / p.proteinGoal) * 100) + "%";
-  // carbs/fat bars use a typical split of the calorie goal as their reference
-  const carbRef = (p.kcalGoal * 0.45) / 4, fatRef = (p.kcalGoal * 0.3) / 9;
-  $("#carbsTxt").textContent = `${r0(t.carbs)} g`;
-  $("#carbsBar").style.width = Math.min(100, (t.carbs / carbRef) * 100) + "%";
-  $("#fatTxt").textContent = `${r0(t.fat)} g`;
-  $("#fatBar").style.width = Math.min(100, (t.fat / fatRef) * 100) + "%";
+  // carbs/fat rings use a typical split of the calorie goal as their reference
+  const MR = 2 * Math.PI * 18;
+  const macro = (id, val, ref, txt) => {
+    $(`#${id}Val`).textContent = r0(val);
+    $(`#${id}Txt`).textContent = txt;
+    $(`#${id}Ring`).style.strokeDashoffset = MR * (1 - Math.min(1, ref ? val / ref : 0));
+  };
+  macro("protein", t.protein, p.proteinGoal, `of ${p.proteinGoal} g protein`);
+  macro("carbs", t.carbs, (p.kcalGoal * 0.45) / 4, "g carbs");
+  macro("fat", t.fat, (p.kcalGoal * 0.3) / 9, "g fat");
+
+  const streak = logStreak(store.allDays(), store.dayKey());
+  $("#streak").hidden = streak < 2;
+  $("#streak").textContent = `🔥 ${streak}-day streak`;
 }
 function renderLog() {
   const entries = [...store.todayEntries()].reverse();
@@ -102,13 +111,130 @@ function renderLog() {
   }).join("");
 }
 const renderToday = () => { renderSummary(); renderLog(); };
+
+/* ---------- body ---------- */
+let wRange = 90;
+const unit = () => store.profile().units;
+const showW = (kg, digits = 1) => (kg == null ? "—" : toUnit(kg, unit()).toFixed(digits));
+
+function renderBody() {
+  const p = store.profile();
+  const all = store.weights();
+  const u = unit();
+  const teen = isMinor(p.age);
+  $$(".unit-toggle button").forEach((b) => b.classList.toggle("active", b.dataset.unit === u));
+  $$(".range-tabs button").forEach((b) => b.classList.toggle("active", +b.dataset.range === wRange));
+  $("#curWeight").textContent = showW(all.at(-1)?.kg ?? p.weight);
+  $("#curUnit").textContent = u;
+  $("#weightInput").placeholder = `Today's weight (${u})`;
+
+  const list = weightsInRange(all, wRange, store.dayKey());
+  const ch = weightChange(list);
+  const d = $("#weightDelta");
+  d.className = "delta";
+  if (ch == null) d.textContent = all.length ? "Log again to see your trend" : "";
+  else {
+    const v = toUnit(Math.abs(ch), u).toFixed(1);
+    const span = wRange ? `in ${wRange === 365 ? "1 year" : wRange + " days"}` : "overall";
+    d.textContent = Math.abs(ch) < 0.05 ? `No change ${span}` : `${ch < 0 ? "▼" : "▲"} ${v} ${u} ${span}`;
+    // for teens, gaining is normal growth, so it isn't coloured as good or bad
+    if (!teen && Math.abs(ch) >= 0.05) d.classList.add(ch < 0 ? "down" : "up");
+  }
+
+  $("#ageVal").textContent = p.age;
+  $("#heightVal").textContent = `${p.height} cm`;
+  $("#sexVal").textContent = p.sex === "f" ? "Female" : "Male";
+  const b = bmi(p.weight, p.height, p.age);
+  $("#bmiRow").hidden = b == null;
+  if (b != null) $("#bmiVal").textContent = b.toFixed(1);
+  $("#goalRow").hidden = teen;
+  if (document.activeElement !== $("#goalWeight")) $("#goalWeight").value = p.goalWeight ? showW(p.goalWeight) : "";
+  $("#aboutHint").textContent = teen
+    ? "Under 18, weight is tracked as growth: no goal weight or BMI, since teens are judged on age-and-sex growth charts, not adult numbers."
+    : "";
+
+  const rows = [...all].reverse();
+  $("#weightEmpty").hidden = rows.length > 0;
+  $("#weighCount").textContent = rows.length ? `${rows.length}` : "";
+  $("#weightList").innerHTML = rows.slice(0, 60).map((w) => `<li>
+    <span class="badge">⚖</span>
+    <span class="meta"><b>${esc(showW(w.kg))} ${esc(u)}</b><span>${esc(new Date(w.date + "T00:00:00").toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }))}</span></span>
+    <button class="del" data-wdel="${esc(w.date)}" aria-label="Delete weigh-in">×</button></li>`).join("");
+  drawWeightChart(list, teen ? null : p.goalWeight);
+}
+
+function drawWeightChart(list, goalKg) {
+  const box = $("#wChart");
+  const W = box.clientWidth, H = box.clientHeight;
+  if (!W) return;
+  if (list.length < 2) {
+    box.innerHTML = `<div class="empty-chart">${list.length ? "One more weigh-in and your trend line appears." : "Log your weight to start a trend line."}</div>`;
+    return;
+  }
+  const u = unit();
+  const vals = list.map((w) => toUnit(w.kg, u));
+  const goal = goalKg ? toUnit(goalKg, u) : null;
+  let lo = Math.min(...vals, goal ?? Infinity), hi = Math.max(...vals, goal ?? -Infinity);
+  const pad = Math.max(0.5, (hi - lo) * 0.15); lo -= pad; hi += pad;
+  const t0 = new Date(list[0].date).getTime(), t1 = new Date(list.at(-1).date).getTime();
+  const L = 34, R = 14, T = 12, B = 22;
+  const x = (d) => L + ((new Date(d).getTime() - t0) / Math.max(1, t1 - t0)) * (W - L - R);
+  const y = (v) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+  const pts = list.map((w, i) => [x(w.date), y(vals[i])]);
+  const line = pts.map((q, i) => `${i ? "L" : "M"}${q[0].toFixed(1)},${q[1].toFixed(1)}`).join("");
+  const ticks = [lo + (hi - lo) * 0.2, (lo + hi) / 2, lo + (hi - lo) * 0.8];
+  const fmtD = (d) => new Date(d + "T00:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  const last = pts.at(-1);
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Weight trend">
+    <defs><linearGradient id="wGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--ember)" stop-opacity=".28"/><stop offset="1" stop-color="var(--ember)" stop-opacity="0"/></linearGradient></defs>
+    ${ticks.map((v) => `<line class="grid" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${v.toFixed(0)}</text>`).join("")}
+    ${goal != null ? `<line class="goal" x1="${L}" x2="${W - R}" y1="${y(goal)}" y2="${y(goal)}"/><text x="${W - R}" y="${y(goal) - 6}" text-anchor="end">Goal ${goal.toFixed(1)}</text>` : ""}
+    <path class="area" d="${line}L${last[0]},${H - B}L${pts[0][0]},${H - B}Z"/>
+    <path class="line" d="${line}"/>
+    <circle class="dot" cx="${last[0]}" cy="${last[1]}" r="5"/>
+    <text x="${L}" y="${H - 4}">${esc(fmtD(list[0].date))}</text><text x="${W - R}" y="${H - 4}" text-anchor="end">${esc(fmtD(list.at(-1).date))}</text>
+  </svg>`;
+}
+const wObserver = new ResizeObserver(() => renderBody());
+wObserver.observe($("#wChart"));
+
+$$(".unit-toggle button").forEach((b) => (b.onclick = () => store.updateProfile({ units: b.dataset.unit })));
+$$(".range-tabs button").forEach((b) => (b.onclick = () => { wRange = +b.dataset.range; renderBody(); }));
+$("#weightForm").onsubmit = (e) => {
+  e.preventDefault();
+  const v = +$("#weightInput").value;
+  const kg = fromUnit(v, unit());
+  if (!(kg >= 10 && kg <= 320)) return toast("Enter a realistic weight", { error: true });
+  store.logWeight(kg);
+  $("#weightInput").value = "";
+  toast(`Logged ${v.toFixed(1)} ${unit()}`);
+};
+$("#weightList").addEventListener("click", (ev) => {
+  const date = ev.target.closest("[data-wdel]")?.dataset.wdel;
+  if (!date) return;
+  const removed = store.removeWeight(date);
+  if (removed) toast("Weigh-in removed", { action: { label: "Undo", run: () => store.logWeight(removed.kg, removed.date) } });
+});
+const setAge = (a) => store.updateProfile({ age: Math.max(9, Math.min(100, a)) });
+$("#ageMinus").onclick = () => setAge(store.profile().age - 1);
+$("#agePlus").onclick = () => setAge(store.profile().age + 1);
+$("#goalWeight").onchange = (e) => {
+  const v = +e.target.value;
+  store.updateProfile({ goalWeight: v > 0 ? fromUnit(v, unit()) : null });
+};
+$("#aboutGoals").onclick = () => {
+  const g = suggestGoals(store.profile());
+  store.updateProfile(g);
+  toast(`Goals set: ${g.kcalGoal.toLocaleString()} kcal · ${g.proteinGoal} g protein`);
+};
+$("#aboutEdit").onclick = () => openSettings();
 $("#logList").addEventListener("click", (ev) => {
   const id = ev.target.closest("[data-del]")?.dataset.del;
   if (!id) return;
   const removed = store.removeEntry(id);
   if (removed) toast(`Removed ${removed.name}`, { action: { label: "Undo", run: () => store.restoreEntry(removed) } });
 });
-store.onChange(renderToday);
+store.onChange(() => { renderToday(); renderBody(); });
 
 /* ---------- food ---------- */
 function setFoodMode(mode) {
@@ -481,12 +607,16 @@ const dlg = $("#settings"), form = $("#settingsForm");
 function openSettings() {
   const p = store.profile();
   for (const el of form.elements) if (el.name && el.name in p) el.value = p[el.name];
+  form.weight.value = toUnit(p.weight, p.units).toFixed(1);
+  $("#weightLbl").textContent = `Weight (${p.units})`;
+  $("#teenHint").hidden = !isMinor(p.age);
   dlg.showModal();
 }
+form.age.addEventListener("input", () => ($("#teenHint").hidden = !isMinor(+form.age.value || 18)));
 $("#settingsBtn").onclick = openSettings;
 $("#suggestGoalsBtn").onclick = () => {
   const f = Object.fromEntries(new FormData(form));
-  const p = { weight: +f.weight, height: +f.height, age: +f.age, sex: f.sex };
+  const p = { weight: fromUnit(+f.weight, unit()), height: +f.height, age: +f.age, sex: f.sex };
   if (!p.weight || !p.height || !p.age) return toast("Fill in weight, height and age first", { error: true });
   const g = suggestGoals(p);
   form.kcalGoal.value = g.kcalGoal; form.proteinGoal.value = g.proteinGoal;
@@ -495,16 +625,20 @@ form.addEventListener("submit", (e) => {
   if (e.submitter?.value !== "save") return;
   if (!form.checkValidity()) { e.preventDefault(); form.reportValidity(); return; }
   const f = Object.fromEntries(new FormData(form));
+  const kg = Math.round(fromUnit(+f.weight, unit()) * 10) / 10;
+  const changed = Math.abs(kg - store.profile().weight) >= 0.05;
   store.updateProfile({
-    weight: +f.weight, height: +f.height, age: +f.age, sex: f.sex,
+    weight: kg, height: +f.height, age: +f.age, sex: f.sex,
     kcalGoal: +f.kcalGoal, proteinGoal: +f.proteinGoal, apiKey: f.apiKey.trim(),
   });
+  if (changed) store.logWeight(kg); // a new weight in settings is today's weigh-in
   toast("Settings saved");
 });
 $("#welcome").addEventListener("close", () => { if ($("#welcome").returnValue === "setup") openSettings(); });
 
 /* ---------- boot ---------- */
 renderToday();
+renderBody();
 let shownDate = fmtDate();
 setInterval(() => { if (fmtDate() !== shownDate) { shownDate = fmtDate(); renderToday(); } }, 60000); // new day after midnight
 try {
