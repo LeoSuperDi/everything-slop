@@ -35,5 +35,11 @@ the fonts from npm, because Google Fonts is blocked in the cloud sandbox.
 - graphify-out/ isn't committed. `.claude/graphify-start.sh` rebuilds it at the start of every session; if
   `graphify` is missing, run that script.
 
+## Shipping
+- Diego wants every change merged without asking: once the tests pass, open the pull request and merge it yourself
+  (`gh api -X PUT repos/LeoSuperDi/everything-slop/pulls/<n>/merge`), then check the change is on `main`. If a
+  pull request was already merged, put any later commits in a new one.
+- Ember changes: bump `V` in `ember/sw.js` and every `?v=` to the same new number (see `ember/README.md`).
+
 ## Keep this file short
 Add a line when Diego has to repeat an instruction. Put feature details in README.md, not here.
