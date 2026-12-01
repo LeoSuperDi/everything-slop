@@ -4,7 +4,8 @@ const KEY = "ember:v1";
 const DEFAULT_PROFILE = {
   weight: 75, height: 175, age: 30, sex: "m",
   kcalGoal: 2200, proteinGoal: 140, apiKey: "",
-  units: "kg", goalWeight: null,
+  // US visitors start in lb and ft/in, everyone else in kg and cm
+  units: typeof navigator !== "undefined" && navigator.language === "en-US" ? "lb" : "kg", goalWeight: null,
 };
 
 function load() {

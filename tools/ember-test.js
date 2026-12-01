@@ -51,6 +51,11 @@ async function unit() {
   assert.equal(Math.round(n.bmi(70, 175, 30) * 10) / 10, 22.9);
   assert.equal(Math.round(n.toUnit(100, 'lb') * 10) / 10, 220.5);
   assert.equal(Math.round(n.fromUnit(220.46, 'lb')), 100);
+  assert.deepEqual(n.cmToFtIn(175), { ft: 5, inch: 9 });
+  assert.deepEqual(n.cmToFtIn(182.88), { ft: 6, inch: 0 }, '71.99 in rounds up to 6 ft 0, never 5 ft 12');
+  assert.equal(n.ftInToCm(5, 9), 175.3);
+  assert.equal(n.fmtHeight(175, 'lb'), '5 ft 9 in');
+  assert.equal(n.fmtHeight(175, 'kg'), '175 cm');
   const ws = [{ date: '2026-09-01', kg: 80 }, { date: '2026-11-20', kg: 78 }, { date: '2026-11-30', kg: 77.5 }];
   assert.equal(n.weightsInRange(ws, 30, '2026-12-01').length, 2);
   assert.equal(n.weightChange(n.weightsInRange(ws, 0, '2026-12-01')), -2.5);
@@ -115,6 +120,18 @@ async function browser() {
   await shot('0-welcome');
   await page.click('#welcome button[value=setup]');
   await page.waitForSelector('#settings[open]');
+  // US locale starts in lb and ft/in; switching units converts what's typed
+  assert.equal(await page.inputValue('select[name=units]'), 'lb');
+  assert.equal(await page.isVisible('input[name=heightFt]'), true);
+  assert.equal(await page.isVisible('input[name=height]'), false);
+  assert.equal(await page.inputValue('input[name=heightFt]'), '5');
+  assert.equal(await page.inputValue('input[name=heightIn]'), '9');
+  await page.selectOption('select[name=units]', 'kg');
+  assert.equal(await page.inputValue('input[name=height]'), '175');
+  assert.equal(await page.inputValue('input[name=weight]'), '75.0');
+  await page.selectOption('select[name=units]', 'lb');
+  assert.equal(await page.inputValue('input[name=weight]'), '165.3');
+  await page.fill('input[name=heightFt]', '5'); await page.fill('input[name=heightIn]', '11');
   await shot('0-settings');
   await page.fill('input[name=apiKey]', 'sk-ant-test');
   await page.click('#saveSettings');
@@ -199,6 +216,7 @@ async function browser() {
   await page.click('#weightForm button');
   await page.waitForSelector('#wChart path.line');
   assert.equal(await page.textContent('#curWeight'), '172.0');
+  assert.equal(await page.textContent('#heightVal'), '5 ft 11 in', 'height saved from ft/in and shown in ft/in');
   assert.match(await page.textContent('#weightDelta'), /▼ 4\.4 lb in 90 days/);
   assert.equal(await page.$$eval('#weightList li', (l) => l.length), 3);
   await page.fill('#goalWeight', '165'); await page.press('#goalWeight', 'Tab');

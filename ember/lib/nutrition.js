@@ -1,5 +1,5 @@
 // Pure food and workout math (no DOM), so it can be unit-tested in Node.
-import { bmr } from "./watch.js?v=5";
+import { bmr } from "./watch.js?v=6";
 
 /** Nutrition for `grams` of a product whose values are per 100 g. */
 export function scaleFood(per100, grams) {
@@ -41,6 +41,18 @@ export function suggestGoals(p) {
 export const KG_PER_LB = 0.45359237;
 export const toUnit = (kg, unit) => (unit === "lb" ? kg / KG_PER_LB : kg);
 export const fromUnit = (v, unit) => (unit === "lb" ? v * KG_PER_LB : v);
+
+/** Height: stored in cm, shown as ft/in alongside lb. */
+export function cmToFtIn(cm) {
+  const total = Math.round(cm / 2.54);
+  return { ft: Math.floor(total / 12), inch: total % 12 };
+}
+export const ftInToCm = (ft, inch) => Math.round((+ft * 12 + +inch) * 2.54 * 10) / 10;
+export function fmtHeight(cm, unit) {
+  if (unit !== "lb") return `${Math.round(cm)} cm`;
+  const { ft, inch } = cmToFtIn(cm);
+  return `${ft} ft ${inch} in`;
+}
 
 /** BMI for adults only: under 18 it needs age-and-sex percentiles, so return null. */
 export function bmi(kg, cm, age) {

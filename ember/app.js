@@ -1,8 +1,8 @@
-import * as store from "./lib/store.js?v=5";
-import { Watch, activeKcalPerMin, hrZone, bleSupported } from "./lib/watch.js?v=5";
-import { scanBarcode, lookupBarcode } from "./lib/barcode.js?v=5";
-import { analyzeFoodPhoto, analyzeFoodText, generateWorkout, UserError } from "./lib/claude.js?v=5";
-import { scaleFood, sumItems, suggestGoals, buildSteps, estimateWorkoutKcal, isMinor, toUnit, fromUnit, bmi, weightsInRange, weightChange, logStreak } from "./lib/nutrition.js?v=5";
+import * as store from "./lib/store.js?v=6";
+import { Watch, activeKcalPerMin, hrZone, bleSupported } from "./lib/watch.js?v=6";
+import { scanBarcode, lookupBarcode } from "./lib/barcode.js?v=6";
+import { analyzeFoodPhoto, analyzeFoodText, generateWorkout, UserError } from "./lib/claude.js?v=6";
+import { scaleFood, sumItems, suggestGoals, buildSteps, estimateWorkoutKcal, isMinor, toUnit, fromUnit, bmi, weightsInRange, weightChange, logStreak, cmToFtIn, ftInToCm, fmtHeight } from "./lib/nutrition.js?v=6";
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -142,7 +142,7 @@ function renderBody() {
   }
 
   $("#ageVal").textContent = p.age;
-  $("#heightVal").textContent = `${p.height} cm`;
+  $("#heightVal").textContent = fmtHeight(p.height, u);
   $("#sexVal").textContent = p.sex === "f" ? "Female" : "Male";
   const b = bmi(p.weight, p.height, p.age);
   $("#bmiRow").hidden = b == null;
@@ -604,19 +604,43 @@ if (!bleSupported()) $("#watchStatus").textContent = "Bluetooth isn't available 
 
 /* ---------- settings & welcome ---------- */
 const dlg = $("#settings"), form = $("#settingsForm");
+// Settings show weight and height in the chosen units; the profile always stores kg and cm.
+function showFormUnits(u, kg, cm) {
+  form.units.value = u;
+  form.weight.value = toUnit(kg, u).toFixed(1);
+  $("#weightLbl").textContent = `Weight (${u})`;
+  const ftIn = u === "lb";
+  $("#heightCm").hidden = ftIn; $("#heightFtIn").hidden = !ftIn;
+  form.height.required = !ftIn; form.heightFt.required = ftIn; form.heightIn.required = ftIn;
+  form.height.value = Math.round(cm);
+  const { ft, inch } = cmToFtIn(cm);
+  form.heightFt.value = ft; form.heightIn.value = inch;
+}
+function formKgCm() {
+  const u = form.units.value;
+  const cm = u === "lb" ? ftInToCm(+form.heightFt.value || 0, +form.heightIn.value || 0) : +form.height.value;
+  return { kg: fromUnit(+form.weight.value, u), cm };
+}
 function openSettings() {
   const p = store.profile();
   for (const el of form.elements) if (el.name && el.name in p) el.value = p[el.name];
-  form.weight.value = toUnit(p.weight, p.units).toFixed(1);
-  $("#weightLbl").textContent = `Weight (${p.units})`;
+  showFormUnits(p.units, p.weight, p.height);
   $("#teenHint").hidden = !isMinor(p.age);
   dlg.showModal();
 }
+// switching units converts what's typed, so nothing is lost
+form.units.addEventListener("change", () => {
+  const prev = form.units.value === "lb" ? "kg" : "lb";
+  form.units.value = prev;
+  const { kg, cm } = formKgCm();
+  showFormUnits(prev === "lb" ? "kg" : "lb", kg, cm);
+});
 form.age.addEventListener("input", () => ($("#teenHint").hidden = !isMinor(+form.age.value || 18)));
 $("#settingsBtn").onclick = openSettings;
 $("#suggestGoalsBtn").onclick = () => {
   const f = Object.fromEntries(new FormData(form));
-  const p = { weight: fromUnit(+f.weight, unit()), height: +f.height, age: +f.age, sex: f.sex };
+  const { kg, cm } = formKgCm();
+  const p = { weight: kg, height: cm, age: +f.age, sex: f.sex };
   if (!p.weight || !p.height || !p.age) return toast("Fill in weight, height and age first", { error: true });
   const g = suggestGoals(p);
   form.kcalGoal.value = g.kcalGoal; form.proteinGoal.value = g.proteinGoal;
@@ -625,10 +649,12 @@ form.addEventListener("submit", (e) => {
   if (e.submitter?.value !== "save") return;
   if (!form.checkValidity()) { e.preventDefault(); form.reportValidity(); return; }
   const f = Object.fromEntries(new FormData(form));
-  const kg = Math.round(fromUnit(+f.weight, unit()) * 10) / 10;
+  const v = formKgCm();
+  const kg = Math.round(v.kg * 10) / 10;
+  if (!(v.cm >= 90 && v.cm <= 240)) { e.preventDefault(); return toast("Enter a realistic height", { error: true }); }
   const changed = Math.abs(kg - store.profile().weight) >= 0.05;
   store.updateProfile({
-    weight: kg, height: +f.height, age: +f.age, sex: f.sex,
+    units: f.units, weight: kg, height: v.cm, age: +f.age, sex: f.sex,
     kcalGoal: +f.kcalGoal, proteinGoal: +f.proteinGoal, apiKey: f.apiKey.trim(),
   });
   if (changed) store.logWeight(kg); // a new weight in settings is today's weigh-in
