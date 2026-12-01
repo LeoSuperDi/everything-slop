@@ -57,6 +57,13 @@ async function unit() {
   const food = { entries: [{ type: 'food' }] };
   assert.equal(n.logStreak({ '2026-11-29': food, '2026-11-30': food, '2026-12-01': food }, '2026-12-01'), 3);
   assert.equal(n.logStreak({ '2026-11-29': food, '2026-11-30': food }, '2026-12-01'), 2, 'streak survives until today is logged');
+  // Every file address carries the same ?v= as sw.js, so browsers can never mix old and new files.
+  const V = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8').match(/const V = "(\d+)"/)[1];
+  for (const f of ['index.html', 'app.js', 'lib/nutrition.js']) {
+    const refs = [...fs.readFileSync(path.join(ROOT, f), 'utf8').matchAll(/(?:href|src|from)\s*=?\s*"(\.?\/?[\w/.-]+\.(?:js|css))(\?v=(\d+))?"/g)]
+      .filter((m) => !/^https?:/.test(m[1]));
+    for (const m of refs) assert.equal(m[3], V, `${f}: ${m[1]} must use ?v=${V}`);
+  }
   console.log('unit: ok');
 }
 

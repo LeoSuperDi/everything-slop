@@ -1,5 +1,5 @@
 // Pure food and workout math (no DOM), so it can be unit-tested in Node.
-import { bmr } from "./watch.js";
+import { bmr } from "./watch.js?v=5";
 
 /** Nutrition for `grams` of a product whose values are per 100 g. */
 export function scaleFood(per100, grams) {

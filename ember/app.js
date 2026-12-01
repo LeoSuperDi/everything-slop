@@ -1,8 +1,8 @@
-import * as store from "./lib/store.js";
-import { Watch, activeKcalPerMin, hrZone, bleSupported } from "./lib/watch.js";
-import { scanBarcode, lookupBarcode } from "./lib/barcode.js";
-import { analyzeFoodPhoto, analyzeFoodText, generateWorkout, UserError } from "./lib/claude.js";
-import { scaleFood, sumItems, suggestGoals, buildSteps, estimateWorkoutKcal, isMinor, toUnit, fromUnit, bmi, weightsInRange, weightChange, logStreak } from "./lib/nutrition.js";
+import * as store from "./lib/store.js?v=5";
+import { Watch, activeKcalPerMin, hrZone, bleSupported } from "./lib/watch.js?v=5";
+import { scanBarcode, lookupBarcode } from "./lib/barcode.js?v=5";
+import { analyzeFoodPhoto, analyzeFoodText, generateWorkout, UserError } from "./lib/claude.js?v=5";
+import { scaleFood, sumItems, suggestGoals, buildSteps, estimateWorkoutKcal, isMinor, toUnit, fromUnit, bmi, weightsInRange, weightChange, logStreak } from "./lib/nutrition.js?v=5";
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
