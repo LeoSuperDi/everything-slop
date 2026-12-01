@@ -1,8 +1,8 @@
-import * as store from "./lib/store.js?v=6";
-import { Watch, activeKcalPerMin, hrZone, bleSupported } from "./lib/watch.js?v=6";
-import { scanBarcode, lookupBarcode } from "./lib/barcode.js?v=6";
-import { analyzeFoodPhoto, analyzeFoodText, generateWorkout, UserError } from "./lib/claude.js?v=6";
-import { scaleFood, sumItems, suggestGoals, buildSteps, estimateWorkoutKcal, isMinor, toUnit, fromUnit, bmi, weightsInRange, weightChange, logStreak, cmToFtIn, ftInToCm, fmtHeight } from "./lib/nutrition.js?v=6";
+import * as store from "./lib/store.js?v=8";
+import { Watch, activeKcalPerMin, hrZone, bleSupported } from "./lib/watch.js?v=8";
+import { scanBarcode, lookupBarcode } from "./lib/barcode.js?v=8";
+import { analyzeFoodPhoto, analyzeFoodText, generateWorkout, UserError } from "./lib/claude.js?v=8";
+import { scaleFood, sumItems, suggestGoals, buildSteps, estimateWorkoutKcal, isMinor, toUnit, fromUnit, bmi, weightsInRange, weightChange, logStreak, cmToFtIn, ftInToCm, fmtHeight, favoritesWorkout, exerciseMinutes, BASE_EQUIPMENT, MACHINES, toggleEquipment, describeEquipment } from "./lib/nutrition.js?v=8";
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -234,7 +234,7 @@ $("#logList").addEventListener("click", (ev) => {
   const removed = store.removeEntry(id);
   if (removed) toast(`Removed ${removed.name}`, { action: { label: "Undo", run: () => store.restoreEntry(removed) } });
 });
-store.onChange(() => { renderToday(); renderBody(); });
+store.onChange(() => { renderToday(); renderBody(); renderFavs(); renderEquipment(); });
 
 /* ---------- food ---------- */
 function setFoodMode(mode) {
@@ -402,12 +402,53 @@ async function shrinkImage(file, max) {
 }
 
 /* ---------- coach ---------- */
-$$(".chips").forEach((group) => group.addEventListener("click", (e) => {
+$$(".chips[data-chip]").forEach((group) => group.addEventListener("click", (e) => {
   const chip = e.target.closest(".chip");
   if (!chip) return;
   $$(".chip", group).forEach((c) => c.classList.toggle("active", c === chip));
 }));
 const chipVal = (name) => $(`[data-chip="${name}"] .chip.active`)?.textContent ?? "";
+
+// Equipment: pick any mix (saved), with specific machines and your own items.
+function renderEquipment() {
+  const p = store.profile();
+  const sel = p.equipment?.length ? p.equipment : ["None"];
+  const chip = (name, on, attr) => `<button type="button" class="chip ${on ? "active" : ""}" ${attr}="${esc(name)}" aria-pressed="${on}">${esc(name)}</button>`;
+  $("#equipChips").innerHTML = BASE_EQUIPMENT.map((e) => chip(e, sel.includes(e), "data-eq")).join("") +
+    p.customEquipment.map((e) => `<span class="chip-wrap">${chip(e, sel.includes(e), "data-eq")}<button type="button" class="chip-x" data-drop="${esc(e)}" aria-label="Remove ${esc(e)}">×</button></span>`).join("");
+  $("#machineBox").hidden = !sel.includes("Machines");
+  $("#machineChips").innerHTML = MACHINES.map((m) => chip(m, p.machines.includes(m), "data-machine")).join("");
+}
+$("#equipChips").addEventListener("click", (e) => {
+  const drop = e.target.closest("[data-drop]")?.dataset.drop;
+  const p = store.profile();
+  if (drop) {
+    const left = p.equipment.filter((x) => x !== drop);
+    return store.updateProfile({ customEquipment: p.customEquipment.filter((x) => x !== drop), equipment: left.length ? left : ["None"] });
+  }
+  const eq = e.target.closest("[data-eq]")?.dataset.eq;
+  if (eq) store.updateProfile({ equipment: toggleEquipment(p.equipment, eq) });
+});
+$("#machineChips").addEventListener("click", (e) => {
+  const m = e.target.closest("[data-machine]")?.dataset.machine;
+  if (!m) return;
+  const cur = store.profile().machines;
+  store.updateProfile({ machines: cur.includes(m) ? cur.filter((x) => x !== m) : [...cur, m] });
+});
+$("#addEquipForm").onsubmit = (e) => {
+  e.preventDefault();
+  const name = $("#addEquip").value.trim().replace(/\s+/g, " ").slice(0, 40);
+  if (!name) return;
+  const p = store.profile();
+  const known = [...BASE_EQUIPMENT, ...p.customEquipment].find((x) => x.toLowerCase() === name.toLowerCase());
+  const item = known || name.charAt(0).toUpperCase() + name.slice(1);
+  store.updateProfile({
+    customEquipment: known ? p.customEquipment : [...p.customEquipment, item],
+    equipment: p.equipment.includes(item) ? p.equipment : toggleEquipment(p.equipment, item),
+  });
+  $("#addEquip").value = "";
+  toast(`Added ${item}`);
+};
 $("#minutesInput").oninput = (e) => ($("#minutesVal").textContent = e.target.value);
 
 $("#generateBtn").onclick = (e) => withLoading(e.currentTarget, async () => {
@@ -417,8 +458,9 @@ $("#generateBtn").onclick = (e) => withLoading(e.currentTarget, async () => {
   $("#workoutOut").scrollIntoView({ behavior: "smooth", block: "start" });
   try {
     const w = await generateWorkout(store.profile().apiKey, {
-      goal: chipVal("goal"), minutes, equipment: chipVal("equipment"),
+      goal: chipVal("goal"), minutes, equipment: describeEquipment(store.profile().equipment, store.profile().machines),
       level: chipVal("level"), notes: $("#coachNotes").value.trim(), profile: store.profile(), todayTotals: store.totals(),
+      favorites: $("#useFavs").checked ? store.favorites().map((f) => f.name) : [],
     });
     renderWorkout({ ...w, minutes }); // keep the length it was generated for, even if the slider moves later
   } catch (err) { $("#workoutOut").innerHTML = ""; throw err; }
@@ -428,10 +470,47 @@ function exLine(x) {
   const amount = x.work_seconds > 0 ? `${x.sets} × ${x.work_seconds}s` : `${x.sets} × ${x.reps}`;
   return `${amount}${x.rest_seconds ? ` · rest ${x.rest_seconds}s` : ""}`;
 }
+const starBtn = (name, attrs) => {
+  const on = store.isFavorite(name);
+  return `<button type="button" class="star ${on ? "on" : ""}" ${attrs} aria-pressed="${on}" aria-label="${on ? "Remove" : "Add"} ${esc(name)} ${on ? "from" : "to"} favorites">${on ? "★" : "☆"}</button>`;
+};
+function setStar(btn, on) {
+  btn.classList.toggle("on", on); btn.textContent = on ? "★" : "☆"; btn.setAttribute("aria-pressed", on);
+  btn.classList.remove("pop"); void btn.offsetWidth; btn.classList.add("pop");
+}
+function toggleFav(ex, btn) {
+  const on = store.toggleFavorite(ex);
+  if (btn) setStar(btn, on);
+  toast(on ? `★ Saved ${ex.name} to favorites` : `Removed ${ex.name} from favorites`);
+}
+function renderFavs() {
+  const favs = store.favorites();
+  $("#favCount").textContent = favs.length ? `${favs.length}` : "";
+  $("#favEmpty").hidden = favs.length > 0;
+  $("#favStart").hidden = $("#favNote").hidden = !favs.length;
+  $("#useFavsRow").hidden = !favs.length;
+  if (favs.length) $("#favStart").textContent = `▶ Start a favorites workout · ~${exerciseMinutes(favs)} min`;
+  $("#favList").innerHTML = favs.map((f, i) => `<li>
+    <span class="meta"><b>${esc(f.name)}</b><small>${esc(exLine(f))}${f.cue ? " · " + esc(f.cue) : ""}</small></span>
+    ${starBtn(f.name, `data-unfav="${i}"`)}</li>`).join("");
+}
+$("#favList").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-unfav]");
+  if (!b) return;
+  const f = store.favorites()[+b.dataset.unfav];
+  if (!f) return;
+  store.toggleFavorite(f);
+  toast(`Removed ${f.name} from favorites`, { action: { label: "Undo", run: () => store.toggleFavorite(f) } });
+});
+$("#favStart").onclick = () => startPlayer(favoritesWorkout(store.favorites()));
+
 function renderWorkout(w) {
   let n = 0;
-  const sec = (title, list) => list.length ? `<div class="wk-section">${title}</div>` + list.map((x) =>
-    `<div class="ex"><span class="n">${++n}</span><div><b>${esc(x.name)}</b><small>${esc(exLine(x))}</small><small>${esc(x.cue)}</small></div></div>`).join("") : "";
+  const all = [...w.warmup, ...w.main, ...w.cooldown];
+  const sec = (title, list) => list.length ? `<div class="wk-section">${title}</div>` + list.map((x) => {
+    const i = n++;
+    return `<div class="ex"><span class="n">${i + 1}</span><div><b>${esc(x.name)}</b><small>${esc(exLine(x))}</small><small>${esc(x.cue)}</small></div>${starBtn(x.name, `data-fav="${i}"`)}</div>`;
+  }).join("") : "";
   $("#workoutOut").innerHTML = `<div class="card workout">
     <h2>${esc(w.title)}</h2><p class="muted" style="margin:0">${esc(w.summary)}</p>
     <div class="wk-meta"><span class="pill">${w.minutes} min</span><span class="pill ember">~${r0(w.estimated_calories)} kcal</span><span class="pill">${esc(w.target_zone)}</span></div>
@@ -441,6 +520,10 @@ function renderWorkout(w) {
   </div>`;
   $("#startWorkout").onclick = () => startPlayer(w);
   $("#regenWorkout").onclick = () => $("#generateBtn").click();
+  $("#workoutOut .workout").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-fav]");
+    if (b) toggleFav(all[+b.dataset.fav], b);
+  });
   $("#workoutOut").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
@@ -470,7 +553,7 @@ function showStep() {
   $("#workoutOut").innerHTML = `<div class="card player">
     <div class="step">${esc(s.phase)} · ${player.i + 1} of ${player.steps.length}</div>
     <div class="wk-progress"><i style="width:${(player.i / player.steps.length) * 100}%"></i></div>
-    <h2>${rest ? "Rest" : esc(s.x.name)}</h2>
+    <div class="player-top"><h2>${rest ? "Rest" : esc(s.x.name)}</h2>${rest ? "" : starBtn(s.x.name, 'id="pStar"')}</div>
     <div class="cue">${rest ? "Breathe. Shake it out." : `Set ${s.set} of ${s.sets}<br>${esc(s.x.cue)}`}</div>
     ${timed ? `<div class="timer-ring ${rest ? "rest" : ""}"><svg viewBox="0 0 120 120"><circle class="track" cx="60" cy="60" r="54"/><circle class="prog" id="pRing" cx="60" cy="60" r="54" stroke-dasharray="${TRING}" stroke-dashoffset="0"/></svg>
       <div class="timer" id="pTimer">${fmt(s.seconds)}</div></div>`
@@ -487,6 +570,7 @@ function showStep() {
   </div>`;
   $("#pPause").onclick = () => { player.paused = !player.paused; $("#pPause").textContent = player.paused ? "Resume" : "Pause"; };
   $("#pNext").onclick = advance;
+  $("#pStar")?.addEventListener("click", (e) => toggleFav(s.x, e.currentTarget));
   $("#pEnd").onclick = () => finishWorkout(false);
   updatePlayerStats();
 }
@@ -665,6 +749,8 @@ $("#welcome").addEventListener("close", () => { if ($("#welcome").returnValue ==
 /* ---------- boot ---------- */
 renderToday();
 renderBody();
+renderFavs();
+renderEquipment();
 let shownDate = fmtDate();
 setInterval(() => { if (fmtDate() !== shownDate) { shownDate = fmtDate(); renderToday(); } }, 60000); // new day after midnight
 try {

@@ -122,7 +122,7 @@ const WORKOUT_SCHEMA = {
 };
 
 export function generateWorkout(apiKey, req) {
-  const { goal, minutes, equipment, level, notes, profile, todayTotals } = req;
+  const { goal, minutes, equipment, level, notes, profile, todayTotals, favorites = [] } = req;
   return askJSON(apiKey, {
     effort: "medium",
     system: `You are an encouraging, safety-minded certified personal trainer. Design one workout that fits the time exactly
@@ -137,6 +137,7 @@ Title: short and motivating (max 5 words). Summary: one sentence.`,
         `Person: ${profile.sex === "f" ? "female" : "male"}, ${profile.age} y, ${profile.weight} kg, ${profile.height} cm`,
         `Today so far: ate ${todayTotals.eaten} kcal and ${Math.round(todayTotals.protein)} g protein, burned ${todayTotals.burned} kcal; daily goal ${profile.kcalGoal} kcal.`,
         notes ? `Notes: ${notes}` : "",
+        favorites.length ? `Favorite exercises (include the ones that fit the goal and equipment, keeping their names): ${favorites.join("; ")}` : "",
         profile.age < 18
           ? `This person is ${profile.age}, still growing. Keep it age-appropriate: bodyweight or light loads, good form, fun and sport performance. No max lifts or punishing volume, and never frame exercise as burning off food or losing weight.`
           : "",

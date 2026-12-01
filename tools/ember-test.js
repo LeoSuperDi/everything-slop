@@ -69,6 +69,19 @@ async function unit() {
       .filter((m) => !/^https?:/.test(m[1]));
     for (const m of refs) assert.equal(m[3], V, `${f}: ${m[1]} must use ?v=${V}`);
   }
+  // equipment: None is exclusive, an empty pick falls back to None
+  assert.deepEqual(n.toggleEquipment(['None'], 'Dumbbells'), ['Dumbbells']);
+  assert.deepEqual(n.toggleEquipment(['Dumbbells', 'Bands'], 'None'), ['None']);
+  assert.deepEqual(n.toggleEquipment(['Dumbbells'], 'Dumbbells'), ['None']);
+  assert.equal(n.describeEquipment(['None']), 'None (bodyweight only)');
+  assert.equal(n.describeEquipment(['Dumbbells', 'Machines'], ['Leg press', 'Cable machine']), 'Dumbbells, Machines (leg press, cable machine)');
+  assert.equal(n.describeEquipment(['Machines']), 'Machines (any common gym machines)');
+  // favorites workout: built locally from starred exercises
+  const fw = n.favoritesWorkout([{ name: 'Push-ups', sets: 3, reps: '10', work_seconds: 0, rest_seconds: 30, cue: '' }, { name: 'Plank', sets: 2, reps: '', work_seconds: 45, rest_seconds: 15, cue: '' }]);
+  assert.equal(fw.main.length, 2);
+  assert.equal(fw.minutes, n.exerciseMinutes(fw.main));
+  assert.equal(n.exerciseMinutes(fw.main), 5, '3x40s + 2x30s rest + 2x45s + 15s rest = 285 s, about 5 min');
+  assert.ok(n.buildSteps(fw).length > 0);
   console.log('unit: ok');
 }
 
@@ -175,13 +188,26 @@ async function browser() {
 
   // Coach -> guided workout (short timers)
   await page.click('[data-tab=coach]');
+  // Equipment: pick several, choose machines, add your own
+  await page.click('#equipChips [data-eq=Dumbbells]');
+  await page.click('#equipChips [data-eq=Machines]');
+  await page.waitForSelector('#machineBox:not([hidden])');
+  await page.click('#machineChips [data-machine="Leg press"]');
+  await page.fill('#addEquip', 'TRX');
+  await page.click('#addEquipForm button');
+  assert.equal(await page.isVisible('#equipChips [data-eq=None].active'), false, 'None clears when you pick gear');
   await shot('5-coach');
   await page.click('#generateBtn');
   await page.waitForSelector('#startWorkout');
+  assert.match(requests.at(-1).body.messages[0].content[0].text, /Equipment: Dumbbells, Machines \(leg press\), TRX/);
+  // Star Push-ups from the workout list
+  await page.click('#workoutOut [data-fav="1"]');
+  assert.equal(await page.textContent('#workoutOut [data-fav="1"]'), '★');
   await shot('6-workout');
   await page.click('#startWorkout');
   await page.waitForTimeout(2600); // timed warm-up advances by itself
   assert.match(await page.textContent('.player h2'), /Push-ups/);
+  assert.equal(await page.textContent('#pStar'), '★', 'player shows the exercise is a favorite');
   await shot('7-player');
   assert.equal(await page.textContent('#pNext.primary'), 'Done ✓', 'Done is the main button for reps');
   await page.click('#pNext'); await page.waitForSelector('#pRing'); // rest step has a ring timer
@@ -240,11 +266,28 @@ async function browser() {
   await page.click('#generateBtn');
   await page.waitForSelector('#startWorkout');
   assert.match(requests.at(-1).body.messages[0].content[0].text, /still growing/, 'coach is told the user is a teen');
+  assert.match(requests.at(-1).body.messages[0].content[0].text, /Favorite exercises .*Push-ups/, 'favorites are sent to the coach');
+  // Favorites card: run a workout of starred exercises with no Claude call, then unstar with undo
+  const calls = requests.length;
+  await page.evaluate(() => document.querySelector('#favCard').scrollIntoView());
+  assert.equal(await page.textContent('#favCount'), '1');
+  await shot('12-favorites');
+  await page.click('#favStart');
+  assert.match(await page.textContent('.player h2'), /Push-ups/);
+  await page.click('#pEnd');
+  assert.equal(requests.length, calls, 'favorites workout needs no API call');
+  await page.click('#favList [data-unfav="0"]');
+  assert.equal(await page.isVisible('#favEmpty'), true);
+  await page.click('#toast button');
+  assert.equal(await page.textContent('#favCount'), '1', 'undo brings the favorite back');
   await page.click('[data-tab=today]');
 
   // Persists across reload
   await page.reload();
   assert.equal(await page.$$eval('#logList li', (l) => l.length), before, 'log survives reload');
+  await page.click('[data-tab=coach]');
+  assert.equal(await page.textContent('#favCount'), '1', 'favorites survive reload');
+  assert.equal(await page.isVisible('#equipChips [data-eq=TRX].active'), true, 'equipment picks survive reload');
 
   await b.close(); srv.close();
   console.log('browser: ok', `errors: ${JSON.stringify(errors)}`);
