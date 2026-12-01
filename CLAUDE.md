@@ -14,6 +14,8 @@ eras. README.md has the full feature list.
 - Assists that change game speed also scale the stage clock, so medals stay fair.
 - Original characters only, with no existing game or film IP.
 
+**Ember** (`ember/`) is a fitness tracker web app; see `ember/README.md`. Test it with `node tools/ember-test.js`.
+
 ## Look
 Camcorder overlay, because Arlo films everything: viewfinder corners, REC timecode and battery in play, letterbox
 subtitles for story, a printed frame grab for results, and chapters as tapes. Fonts: Big Shoulders Display (titles),
