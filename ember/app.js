@@ -647,4 +647,4 @@ try {
     setTimeout(() => $("#welcome").showModal(), 300);
   }
 } catch { /* storage blocked: skip first-run welcome */ }
-if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch(() => {});
