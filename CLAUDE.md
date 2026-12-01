@@ -1,53 +1,37 @@
-# Frostpeak Frontier
+# everything-slop
 
-3D skiing/exploration game (three.js r128 from cdnjs, no build step). `index.html` is markup only; styles are in
-`css/ui.css`; the game is in `js/*.js`, plain scripts sharing one global scope, loaded in the order listed in
-`index.html` (see README.md for what each file holds). Code that runs while a file loads may only use things
-defined in files listed above it.
-`legacy/fall-line-2d.html` is the older 2D game, kept for reference.
-Published as a claude.ai artifact: https://claude.ai/artifact/2WBf8tn6SdUXG4n26vdm9W
+Diego's browser games, one folder per game, no build step. The current game is **Hourstone**
+(`hourstone/index.html`): a side-scrolling arcade ski adventure in one large file. Arlo Finch chases a yeti through six
+eras. README.md has the full feature list.
 
-## World
-One connected map (`WORLD`, about 4 km x 3.4 km). A narrow valley (about 220 m) runs east-west with Lowpine Village on its north edge; the creek winds down its middle (`creekD`).
-Each mountain has a local NPC with their own outfit (`LOCALS` in data.js, `hatType` in makePerson) and a visit quest.
-Six standalone peaks (600-1050 m tall, 10 trails each) in `REGIONS`: north row Pine Ridge (forest), Frostpeak (the original),
-Ember Peak (volcano with crater); south row Sunset Dunes (sand), Windswept Crags (rocky), Aurora Peak (night glacier). Each is a cone-like peak (`mountainH`) with a summit at (uS, vS),
-slopes reaching rvN/rvP sideways and `back` behind; `exp` sets how pointed it is. Height is
-`valleyH + max(peaks)` in `Hraw`. Gondolas run straight up the front face to just below the summit.
-Use `toWorld(region, u, v)` to place things: u = metres up the fall line from the valley, v = metres across.
-Runs are defined as shares of the room available at each height (`runV`), so they stay on the mountain. A trail's height
-is the ground's own height smoothed along it; `Hm` only flattens small bumps across a trail (never cuts walls), packs it
-0.35 m lower and adds soft snowbanks. Neighbouring peaks are joined by saddle ridges (`shoulderH`). Each `kind` has its
-own silhouette: pine ridge, aurora horn, dunes mesa, crags crown of spikes, volcano crater, frost classic.
-Connector trails (`LINKS` in world.js, `link: true`) ring the six mountains and cross the valley. They are graded to
-`Hbase` (the land without `creekH` and the placed `FEATS` landforms), so each landform becomes a canyon (cut), tunnel
-(cut >= CAVE_D, terrain left intact, `buildTunnel`) or bridge (fill > BRIDGE_D, `buildBridge`); path points carry
-`mode`. `H(x, z, yHint)` returns bridge decks / tunnel floors via `linkDeck`, otherwise the drawn mesh height (`meshH`).
-Obstacles may carry a `y` (rails, tunnel walls) and `kind: 'rail'` pushes without crashing. `node tools/features.js`
-(MODE=bridge|tunnel BACK=n) screenshots them.
-In the air, ←/→ spin and ↑/↓ flip (`spinA`, `flipA`); landing within ~60° of upright scores, otherwise you crash.
-Only Space leaves the ground; there are no automatic launches. Before publishing, run `node tools/ride.js` too.
-Snow is a real 0.5 m layer (`SNOW_D` in `Hm`), thinner where meadows show through. Space jumps (`groundStep`), Shift stops.
-Terrain is 400 m tiles: a coarse mesh for every tile at start (so everything is visible), detailed mesh + trees
-built a few milliseconds per frame (generators drained by `updateTiles`) when the camera gets within `HI_R`;
-tiles outside the camera frustum skip drawing trees and props. Resolution drops automatically on slow frames. Trees and rocks are generated per tile
-from a seeded RNG, so they are the same every visit.
-Each mountain has a gondola (`LIFTS`), runs (`RUNS`, appended per region), camps for fast travel (`POIS`),
-and a snowcat stop (`CATS`) for crossing the valley. Per-mountain mood lives in `ENV_T` (night, storms, haze).
+## Working in the code
+- Use the code map (below) or search for a name such as `freshSave`, `PACE`, `crashTip` or `TRICKS`. Don't read
+  `hourstone/index.html` top to bottom: it's over 250 KB.
+- Saves also sync to the player's Claude account. New save fields must have defaults in `freshSave()`. Never rename or
+  drop an existing field, or old saves break.
+- Keep the flip reel honest: filler cards follow the real odds, nothing is planted next to the stop, and there's no
+  near-miss teasing.
+- Assists that change game speed also scale the stage clock, so medals stay fair.
+- Original characters only, with no existing game or film IP.
 
-## Art and UI rules
-- 3D: soft toon shading (5-band ramp), ACES tone mapping, cool blue-white snow, original characters and real mountain animals only (no existing game IP).
-- UI is built from mountain materials, not generic app chrome:
-  - trail signs: pine boards (`.sign`), condensed sign lettering (Barlow Condensed)
-  - ranger's field journal: plain cool paper (`.paper`), book serif (Literata) for anything people say or write
-  - one accent, ski-patrol orange `#f2661c`; pine `#1d3a33`, snow paper `#eef3f8`, glacier `#2f5e8c`
-- Sentence case everywhere. No ALL-CAPS labels, no "A · B · C" strings, no frosted-glass cards.
-- The one big UI moment is the discovery signpost (`bannerShow`). Keep other motion minimal.
+## Look
+Camcorder overlay, because Arlo films everything: viewfinder corners, REC timecode and battery in play, letterbox
+subtitles for story, a printed frame grab for results, and chapters as tapes. Fonts: Big Shoulders Display (titles),
+Hanken Grotesk (reading), VT323 (camcorder readouts).
 
-## Testing
-`cd tools && npm install`, then `node check.js` (must pass before publishing) and `node screenshot.js <spawn names>`.
-`tools/harness.js` serves three.js and the fonts from npm (cdnjs and Google Fonts are blocked in the cloud sandbox)
-and exposes internals as `window.__fl` by injecting a line into `js/main.js` as it is served.
+## Testing (must pass before publishing)
+`cd tools && npm install`, then `bash hourstone-regress.sh` (every feature test) and `node hourstone-bot.js`.
+`node hourstone-shots.js [--mobile]` screenshots every screen; check the phone shots too. `tools/hs-fonts.js` serves
+the fonts from npm, because Google Fonts is blocked in the cloud sandbox.
 
-## Publishing
-The artifact needs every file: publish `index.html` with `files` mapping `css/ui.css` and each `js/*.js`.
+## Code map (graphify)
+- When graphify-out/graph.json exists, run `graphify query "<question>"` before your first grep or file read, and
+  put this rule in every subagent prompt that explores code. Use `graphify path "<A>" "<B>"` for how two things
+  connect, `graphify explain "<concept>"` for one concept, and `graphify section "<heading>"` for a Markdown section.
+  Read raw files only for lines the graph has already located.
+- After changing code, run `graphify update .` (no API cost).
+- graphify-out/ isn't committed. `.claude/graphify-start.sh` rebuilds it at the start of every session; if
+  `graphify` is missing, run that script.
+
+## Keep this file short
+Add a line when Diego has to repeat an instruction. Put feature details in README.md, not here.
