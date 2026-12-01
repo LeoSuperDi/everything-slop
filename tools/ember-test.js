@@ -43,6 +43,20 @@ async function unit() {
   assert.equal(n.estimateWorkoutKcal(300, 30, 15), 150);
   assert.equal(n.estimateWorkoutKcal(300, 30, 120), 450, 'estimate capped at 1.5x plan');
   assert.deepEqual(n.suggestGoals(p), { kcalGoal: 2380, proteinGoal: 120 });
+  // under 18: Dietary Guidelines table, no deficit, 1.2 g/kg protein
+  assert.deepEqual(n.suggestGoals({ weight: 50, height: 160, age: 13, sex: 'f' }), { kcalGoal: 2000, proteinGoal: 60 });
+  assert.deepEqual(n.suggestGoals({ weight: 65, height: 178, age: 17, sex: 'm' }), { kcalGoal: 2800, proteinGoal: 78 });
+  assert.equal(n.suggestGoals({ weight: 30, height: 135, age: 9, sex: 'm' }).kcalGoal, 1800);
+  assert.equal(n.bmi(70, 175, 15), null, 'no adult BMI for teens');
+  assert.equal(Math.round(n.bmi(70, 175, 30) * 10) / 10, 22.9);
+  assert.equal(Math.round(n.toUnit(100, 'lb') * 10) / 10, 220.5);
+  assert.equal(Math.round(n.fromUnit(220.46, 'lb')), 100);
+  const ws = [{ date: '2026-09-01', kg: 80 }, { date: '2026-11-20', kg: 78 }, { date: '2026-11-30', kg: 77.5 }];
+  assert.equal(n.weightsInRange(ws, 30, '2026-12-01').length, 2);
+  assert.equal(n.weightChange(n.weightsInRange(ws, 0, '2026-12-01')), -2.5);
+  const food = { entries: [{ type: 'food' }] };
+  assert.equal(n.logStreak({ '2026-11-29': food, '2026-11-30': food, '2026-12-01': food }, '2026-12-01'), 3);
+  assert.equal(n.logStreak({ '2026-11-29': food, '2026-11-30': food }, '2026-12-01'), 2, 'streak survives until today is logged');
   console.log('unit: ok');
 }
 
@@ -90,6 +104,7 @@ async function browser() {
 
   await page.goto(url);
   await page.waitForSelector('#welcome[open]');
+  await page.waitForTimeout(100);
   await shot('0-welcome');
   await page.click('#welcome button[value=setup]');
   await page.waitForSelector('#settings[open]');
@@ -161,6 +176,46 @@ async function browser() {
   assert.equal(await page.$$eval('#logList li', (l) => l.length), before - 1);
   await page.click('#toast button');
   assert.equal(await page.$$eval('#logList li', (l) => l.length), before);
+
+  // Body: log weights in lb, see the chart and change
+  await page.click('[data-tab=body]');
+  await page.click('.unit-toggle [data-unit=lb]');
+  await page.evaluate(() => { // seed two earlier weigh-ins so the trend line draws
+    const d = JSON.parse(localStorage.getItem('ember:v1'));
+    const day = (n) => { const x = new Date(); x.setDate(x.getDate() - n); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
+    d.weights = [{ date: day(20), kg: 80 }, { date: day(10), kg: 79.2 }];
+    localStorage.setItem('ember:v1', JSON.stringify(d));
+  });
+  await page.reload();
+  await page.click('[data-tab=body]');
+  await page.fill('#weightInput', '172');
+  await page.click('#weightForm button');
+  await page.waitForSelector('#wChart path.line');
+  assert.equal(await page.textContent('#curWeight'), '172.0');
+  assert.match(await page.textContent('#weightDelta'), /▼ 4\.4 lb in 90 days/);
+  assert.equal(await page.$$eval('#weightList li', (l) => l.length), 3);
+  await page.fill('#goalWeight', '165'); await page.press('#goalWeight', 'Tab');
+  await page.waitForSelector('#wChart line.goal', { state: 'attached' });
+  await page.evaluate(() => scrollTo(0, 0));
+  await shot('9-body');
+
+  // Under 18: age stepper down to 15, teen goals, no BMI or goal weight, gentle Today
+  for (let a = await num('#ageVal'); a > 15; a--) await page.click('#ageMinus');
+  assert.equal(await num('#ageVal'), 15);
+  assert.equal(await page.isVisible('#bmiRow'), false);
+  assert.equal(await page.isVisible('#goalRow'), false);
+  assert.equal(await page.$('#wChart line.goal'), null, 'no goal line for teens');
+  await page.click('#aboutGoals');
+  await shot('10-body-teen');
+  await page.click('[data-tab=today]');
+  assert.equal(await num('#goalNum'), 2600, '15-year-old boy: 2,600 kcal');
+  assert.equal(await page.isVisible('#teenNote'), true);
+  await shot('11-today-teen');
+  await page.click('[data-tab=coach]');
+  await page.click('#generateBtn');
+  await page.waitForSelector('#startWorkout');
+  assert.match(requests.at(-1).body.messages[0].content[0].text, /still growing/, 'coach is told the user is a teen');
+  await page.click('[data-tab=today]');
 
   // Persists across reload
   await page.reload();

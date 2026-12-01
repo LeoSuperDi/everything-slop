@@ -4,15 +4,16 @@ const KEY = "ember:v1";
 const DEFAULT_PROFILE = {
   weight: 75, height: 175, age: 30, sex: "m",
   kcalGoal: 2200, proteinGoal: 140, apiKey: "",
+  units: "kg", goalWeight: null,
 };
 
 function load() {
   try {
     const raw = localStorage.getItem(KEY);
     const data = raw ? JSON.parse(raw) : {};
-    return { profile: { ...DEFAULT_PROFILE, ...data.profile }, days: data.days || {} };
+    return { profile: { ...DEFAULT_PROFILE, ...data.profile }, days: data.days || {}, weights: data.weights || [] };
   } catch {
-    return { profile: { ...DEFAULT_PROFILE }, days: {} };
+    return { profile: { ...DEFAULT_PROFILE }, days: {}, weights: [] };
   }
 }
 
@@ -100,3 +101,27 @@ export function sumDay(day) {
 
 export const totals = () => sumDay(state.days[dayKey()]);
 export const todayEntries = () => state.days[dayKey()]?.entries ?? [];
+
+export const allDays = () => state.days;
+
+/* ---------- weigh-ins: [{date, kg}] sorted by date, one per day ---------- */
+export const weights = () => state.weights;
+
+export function logWeight(kg, date = dayKey()) {
+  kg = Math.round(+kg * 10) / 10;
+  if (!(kg > 0)) return;
+  state.weights = state.weights.filter((w) => w.date !== date);
+  state.weights.push({ date, kg });
+  state.weights.sort((a, b) => a.date.localeCompare(b.date));
+  state.profile.weight = state.weights.at(-1).kg; // the latest weigh-in drives calorie maths
+  save();
+}
+
+export function removeWeight(date) {
+  const i = state.weights.findIndex((w) => w.date === date);
+  if (i < 0) return null;
+  const [removed] = state.weights.splice(i, 1);
+  if (state.weights.length) state.profile.weight = state.weights.at(-1).kg;
+  save();
+  return removed;
+}

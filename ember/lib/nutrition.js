@@ -17,9 +17,59 @@ export function sumItems(items, multiplier = 1) {
   return v;
 }
 
-/** Maintenance calories (light activity) and protein at 1.6 g/kg. */
+export const isMinor = (age) => +age < 18;
+
+// Moderately active estimated calorie needs by age and sex, Dietary Guidelines for Americans 2020-2025 (Appendix 2).
+const TEEN_KCAL = {
+  f: { 9: 1600, 10: 1800, 11: 1800, 12: 2000, 13: 2000, 14: 2000, 15: 2000, 16: 2000, 17: 2000 },
+  m: { 9: 1800, 10: 1800, 11: 2000, 12: 2200, 13: 2200, 14: 2400, 15: 2600, 16: 2800, 17: 2800 },
+};
+
+/**
+ * Adults: maintenance calories (light activity) and protein at 1.6 g/kg.
+ * Under 18: the guideline table for their age (never a deficit, since they're still growing) and 1.2 g/kg protein.
+ */
 export function suggestGoals(p) {
+  if (isMinor(p.age)) {
+    const age = Math.max(9, Math.min(17, Math.round(p.age)));
+    return { kcalGoal: TEEN_KCAL[p.sex === "f" ? "f" : "m"][age], proteinGoal: Math.round(p.weight * 1.2) };
+  }
   return { kcalGoal: Math.round((bmr(p) * 1.4) / 10) * 10, proteinGoal: Math.round(p.weight * 1.6) };
+}
+
+/* ---------- body weight ---------- */
+export const KG_PER_LB = 0.45359237;
+export const toUnit = (kg, unit) => (unit === "lb" ? kg / KG_PER_LB : kg);
+export const fromUnit = (v, unit) => (unit === "lb" ? v * KG_PER_LB : v);
+
+/** BMI for adults only: under 18 it needs age-and-sex percentiles, so return null. */
+export function bmi(kg, cm, age) {
+  if (isMinor(age) || !kg || !cm) return null;
+  return kg / (cm / 100) ** 2;
+}
+
+/** Weigh-ins ({date:'YYYY-MM-DD', kg}) within the last `days` days of `today` (all when days is 0). */
+export function weightsInRange(weights, days, today) {
+  if (!days) return weights;
+  const cutoff = new Date(today + "T00:00:00");
+  cutoff.setDate(cutoff.getDate() - days);
+  return weights.filter((w) => new Date(w.date + "T00:00:00") >= cutoff);
+}
+
+/** Change from the first to the last weigh-in of a list, in kg (null with fewer than two). */
+export function weightChange(list) {
+  return list.length < 2 ? null : list.at(-1).kg - list[0].kg;
+}
+
+/** Days in a row, ending today or yesterday, that have at least one food entry. */
+export function logStreak(days, today) {
+  const d = new Date(today + "T00:00:00");
+  const key = (x) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
+  const has = (k) => days[k]?.entries?.some((e) => e.type === "food");
+  if (!has(key(d))) d.setDate(d.getDate() - 1);
+  let n = 0;
+  while (has(key(d))) { n += 1; d.setDate(d.getDate() - 1); }
+  return n;
 }
 
 /** Flatten a generated workout into player steps: one per set, with rests between (none after a phase's last set). */

@@ -32,6 +32,7 @@
     <!-- TODAY -->
     <section class="view" id="view-today" data-view="today">
       <div class="card ring-card">
+        <span class="streak" id="streak" hidden></span>
         <div class="ring-wrap">
           <svg viewBox="0 0 120 120" class="ring" aria-hidden="true">
             <circle cx="60" cy="60" r="52" class="ring-track"/>
@@ -51,11 +52,12 @@
         </div>
       </div>
 
-      <div class="card macros">
-        <div class="macro" data-macro="protein"><div class="macro-head"><span>Protein</span><span id="proteinTxt">0 / 0 g</span></div><div class="bar"><i id="proteinBar"></i></div></div>
-        <div class="macro" data-macro="carbs"><div class="macro-head"><span>Carbs</span><span id="carbsTxt">0 g</span></div><div class="bar"><i id="carbsBar"></i></div></div>
-        <div class="macro" data-macro="fat"><div class="macro-head"><span>Fat</span><span id="fatTxt">0 g</span></div><div class="bar"><i id="fatBar"></i></div></div>
+      <div class="macros">
+        <div class="macro" data-macro="protein"><svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="18"/><circle cx="22" cy="22" r="18" class="m-fill" id="proteinRing"/></svg><b id="proteinVal">0</b><span id="proteinTxt">of 0 g protein</span></div>
+        <div class="macro" data-macro="carbs"><svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="18"/><circle cx="22" cy="22" r="18" class="m-fill" id="carbsRing"/></svg><b id="carbsVal">0</b><span id="carbsTxt">g carbs</span></div>
+        <div class="macro" data-macro="fat"><svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="18"/><circle cx="22" cy="22" r="18" class="m-fill" id="fatRing"/></svg><b id="fatVal">0</b><span id="fatTxt">g fat</span></div>
       </div>
+      <p class="teen-note" id="teenNote" hidden>You're still growing, so aim to fuel well rather than eat less. Check with a doctor or parent before trying to lose weight.</p>
 
       <div class="quick">
         <button class="quick-btn" data-go="food" data-mode="barcode"><span class="q-ico">▥</span>Scan barcode</button>
@@ -138,6 +140,55 @@
       <div id="workoutOut"></div>
     </section>
 
+    <!-- BODY -->
+    <section class="view" id="view-body" data-view="body" hidden>
+      <div class="card weight-card">
+        <div class="wc-top">
+          <div>
+            <span class="label">Current weight</span>
+            <div class="wc-big"><span id="curWeight">—</span><small id="curUnit">kg</small></div>
+            <span class="delta" id="weightDelta"></span>
+          </div>
+          <div class="unit-toggle" role="group" aria-label="Weight unit">
+            <button type="button" data-unit="kg">kg</button><button type="button" data-unit="lb">lb</button>
+          </div>
+        </div>
+        <div class="range-tabs" role="group" aria-label="Chart range">
+          <button type="button" data-range="30">30D</button><button type="button" data-range="90">90D</button><button type="button" data-range="365">1Y</button><button type="button" data-range="0">All</button>
+        </div>
+        <div class="wchart" id="wChart"></div>
+        <form class="row" id="weightForm">
+          <input id="weightInput" type="number" step="0.1" min="10" max="700" inputmode="decimal" placeholder="Today's weight" aria-label="Today's weight">
+          <button class="btn primary" type="submit">Log weight</button>
+        </form>
+      </div>
+
+      <div class="card about">
+        <h2 class="card-title">About you</h2>
+        <div class="about-row">
+          <span>Age</span>
+          <div class="stepper">
+            <button type="button" id="ageMinus" aria-label="Younger">−</button>
+            <b id="ageVal">—</b>
+            <button type="button" id="agePlus" aria-label="Older">+</button>
+          </div>
+        </div>
+        <div class="about-row"><span>Height</span><b id="heightVal">—</b></div>
+        <div class="about-row"><span>Sex</span><b id="sexVal">—</b></div>
+        <div class="about-row" id="bmiRow"><span>BMI</span><b id="bmiVal">—</b></div>
+        <label class="about-row" id="goalRow"><span>Goal weight</span><input type="number" step="0.1" id="goalWeight" inputmode="decimal" placeholder="Optional" aria-label="Goal weight"></label>
+        <p class="hint" id="aboutHint"></p>
+        <div class="about-actions">
+          <button type="button" class="btn small" id="aboutGoals">Update my calorie goals</button>
+          <button type="button" class="btn ghost small" id="aboutEdit">Edit profile</button>
+        </div>
+      </div>
+
+      <div class="section-head"><h2>Weigh-ins</h2><span class="muted" id="weighCount"></span></div>
+      <ul class="log" id="weightList"></ul>
+      <p class="empty" id="weightEmpty">Log your first weigh-in to start your trend line.</p>
+    </section>
+
     <!-- WATCH -->
     <section class="view" id="view-watch" data-view="watch" hidden>
       <div class="card watch-card">
@@ -166,6 +217,7 @@
     <button class="tab active" data-tab="today"><span class="t-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M12 3.5A8.5 8.5 0 0 1 20.5 12H12Z" fill="currentColor"/></svg></span>Today</button>
     <button class="tab" data-tab="food"><span class="t-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 8v8M11 8v8M14 8v8M17 8v8"/></svg></span>Food</button>
     <button class="tab" data-tab="coach"><span class="t-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2.5l2.2 6.3 6.3 2.2-6.3 2.2L12 19.5l-2.2-6.3L3.5 11l6.3-2.2Z"/></svg></span>Coach</button>
+    <button class="tab" data-tab="body"><span class="t-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" d="M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Z"/><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M8.5 10a5 5 0 0 1 7 0M12 10l1.5-2"/></svg></span>Body</button>
     <button class="tab" data-tab="watch"><span class="t-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.7c0 5.6-7.5 10.2-7.5 10.2Z"/></svg></span>Watch</button>
   </nav>
 
@@ -174,14 +226,15 @@
     <form method="dialog" id="settingsForm">
       <h2>Settings</h2>
       <div class="grid2">
-        <label>Weight (kg)<input type="number" name="weight" min="30" max="300" step="0.1" required></label>
-        <label>Height (cm)<input type="number" name="height" min="120" max="230" required></label>
-        <label>Age<input type="number" name="age" min="13" max="100" required></label>
+        <label><span id="weightLbl">Weight (kg)</span><input type="number" name="weight" min="10" max="700" step="0.1" required></label>
+        <label>Height (cm)<input type="number" name="height" min="100" max="230" required></label>
+        <label>Age<input type="number" name="age" min="9" max="100" required></label>
         <label>Sex<select name="sex"><option value="m">Male</option><option value="f">Female</option></select></label>
         <label>Daily calorie goal<input type="number" name="kcalGoal" min="1000" max="6000" step="10" required></label>
         <label>Protein goal (g)<input type="number" name="proteinGoal" min="20" max="400" required></label>
       </div>
       <button type="button" class="btn ghost small" id="suggestGoalsBtn">Suggest goals from my profile</button>
+      <p class="hint" id="teenHint" hidden>Under 18, suggested goals come from the US Dietary Guidelines for your age and never include a calorie cut.</p>
       <fieldset class="ai-box">
         <legend>✦ AI features <span class="muted">(optional)</span></legend>
         <p class="hint" style="margin-top:0">Meal photos, meal descriptions and the workout coach use Claude. Paste a Claude API key from <b>console.anthropic.com</b>. Barcode scanning and the watch work without one.</p>
@@ -204,6 +257,7 @@
       <ul>
         <li><b>▥ Scan or snap</b> food to log calories and protein.</li>
         <li><b>♥ Connect your watch</b> to count calories you burn.</li>
+        <li><b>⚖ Track your weight</b> with a trend chart.</li>
         <li><b>✦ Ask Claude</b> for a workout made for you.</li>
       </ul>
       <button class="btn primary wide" value="setup">Set up my goals</button>

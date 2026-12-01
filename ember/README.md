@@ -2,7 +2,14 @@
 
 A phone-first fitness tracker in plain HTML/JS (no build step).
 
-- **Today**: calorie ring (goal − eaten + burned), protein/carbs/fat bars, and a log with delete and undo.
+- **Today**: calorie ring (goal − eaten + burned), a card with a progress ring for each of protein, carbs and fat,
+  a logging streak, and a log with delete and undo.
+- **Body**: weigh-ins in kg or lb with a trend chart (30 days, 90 days, 1 year, all), change over the range, an
+  optional goal-weight line, age stepper, height and BMI. The latest weigh-in drives the calorie maths.
+- **Under 18**: ages 9 and up are allowed. Suggested calorie goals come from the US Dietary Guidelines table for age
+  and sex (moderately active, never a deficit) and protein is 1.2 g/kg. Teens get no BMI, goal weight or red
+  "over" ring, weight change isn't coloured good or bad, Today shows a fuel-well note, and the coach is told to keep
+  workouts age-appropriate.
 - **Watch**: connects over Web Bluetooth to any watch or strap that broadcasts the standard Heart Rate profile
   (Garmin with *Broadcast Heart Rate* on, Polar, Coros, Suunto, Wahoo, Amazfit, chest straps). Calories burned come
   from heart rate, weight, age and sex (Keytel formula, minus resting burn). Apple Watch and Fitbit don't broadcast
@@ -25,7 +32,7 @@ Web Bluetooth).
 ## Code
 
 `app.js` is the UI. `lib/` holds the logic: `store.js` (localStorage, daily totals), `watch.js` (BLE heart rate,
-calorie and zone math), `nutrition.js` (food scaling, workout steps and estimates), `claude.js` (Claude calls),
+calorie and zone math), `nutrition.js` (food scaling, teen and adult goals, units, weight trends, streaks, workout steps), `claude.js` (Claude calls),
 `barcode.js` (scanning and Open Food Facts).
 
 ## Tests
