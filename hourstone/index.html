@@ -1,4 +1,5 @@
 <title>Hourstone</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="artifact-thumbnail" href="thumb.jpg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -10,6 +11,7 @@
 :root {
   --ink: #0d0f13; --panel: #14171d; --line: rgba(239, 236, 228, .18); --paper: #efece4; --dim: #a7a99f;
   --rec: #ff4a2b; --glow: #8fe6ff; --amber: #ffb454;
+  --osd-edge: 0 1px 0 rgba(0, 0, 0, .7), 0 -1px 0 rgba(0, 0, 0, .55), 1px 0 0 rgba(0, 0, 0, .55), -1px 0 0 rgba(0, 0, 0, .55), 0 0 8px rgba(0, 0, 0, .45); /* white text with a dark edge, like a camcorder display, so it reads on bright snow and sky */
   --display: 'Big Shoulders Display', 'Arial Narrow', Impact, sans-serif;
   --body: 'Hanken Grotesk', 'Trebuchet MS', system-ui, sans-serif;
   --osd: 'VT323', 'Courier New', monospace;
@@ -30,7 +32,7 @@ kbd { font: 18px/1 var(--osd); padding: 1px 7px 0; border: 1px solid var(--line)
 #vf i:nth-child(2) { right: 0; top: 0; border-right-width: 2px; border-top-width: 2px; }
 #vf i:nth-child(3) { left: 0; bottom: 0; border-left-width: 2px; border-bottom-width: 2px; }
 #vf i:nth-child(4) { right: 0; bottom: 0; border-right-width: 2px; border-bottom-width: 2px; }
-.osd { font: 28px/1 var(--osd); letter-spacing: .5px; text-shadow: 0 1px 0 rgba(0, 0, 0, .55), 0 0 10px rgba(0, 0, 0, .35); font-variant-numeric: tabular-nums; }
+.osd { font: 28px/1 var(--osd); letter-spacing: .5px; text-shadow: var(--osd-edge); font-variant-numeric: tabular-nums; }
 .rec::before { content: ""; display: inline-block; width: 11px; height: 11px; margin-right: 9px; border-radius: 50%; background: var(--rec); animation: blink 1.4s steps(1) infinite; }
 @keyframes blink { 50% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .rec::before { animation: none; } }
@@ -39,8 +41,8 @@ kbd { font: 18px/1 var(--osd); padding: 1px 7px 0; border: 1px solid var(--line)
 #hud { position: fixed; inset: 0; pointer-events: none; }
 #hud > * { pointer-events: auto; }
 #hudL { position: absolute; left: calc(var(--gx) + 14px); top: calc(var(--gy) + 14px); display: grid; gap: 5px; pointer-events: none; }
-#hudEra { font: 400 15px var(--body); color: var(--paper); opacity: .8; text-shadow: 0 1px 6px rgba(0, 0, 0, .5); }
-#hudStage { font: 800 28px/1 var(--display); text-shadow: 0 1px 10px rgba(0, 0, 0, .45); }
+#hudEra { font: 400 15px var(--body); color: var(--paper); text-shadow: var(--osd-edge); }
+#hudStage { font: 800 28px/1 var(--display); text-shadow: var(--osd-edge); }
 #hudR { position: absolute; right: calc(var(--gx) + 14px); top: calc(var(--gy) + 12px); display: flex; gap: 14px; align-items: center; }
 #stat { display: flex; gap: 16px; align-items: center; text-shadow: 0 1px 8px rgba(0, 0, 0, .5); }
 .batt { display: inline-flex; gap: 3px; padding: 3px; border: 2px solid var(--paper); border-radius: 3px; position: relative; }
@@ -55,6 +57,8 @@ kbd { font: 18px/1 var(--osd); padding: 1px 7px 0; border: 1px solid var(--line)
 .stats .gems i { width: 11px; height: 11px; transform: rotate(45deg); border: 2px solid var(--c); opacity: .5; } .stats .gems i.on { background: var(--c); opacity: 1; box-shadow: 0 0 6px var(--c); }
 .tb2 { font: 22px/1 var(--osd); letter-spacing: .5px; padding: 8px 11px 6px; border: 1px solid var(--line); border-radius: 4px; background: rgba(13, 15, 19, .55); color: var(--paper); }
 .tb2:hover { background: rgba(13, 15, 19, .8); }
+body.touch .tb2 { min-height: 44px; padding: 10px 12px 8px; }
+body.touch .sa { width: 44px; height: 44px; } body.touch .set { grid-template-columns: 1fr 44px 5.2em 44px; }
 #score { position: absolute; right: calc(var(--gx) + 14px); top: calc(var(--gy) + 62px); text-align: right; font: 900 46px/1 var(--display); font-variant-numeric: tabular-nums; text-shadow: 0 1px 10px rgba(0, 0, 0, .45); pointer-events: none; }
 #score small { display: block; margin-top: 2px; font: 400 14px var(--body); opacity: .75; }
 #chase { position: absolute; left: 50%; transform: translateX(-50%); top: calc(var(--gy) + 16px); width: min(340px, 36vw); pointer-events: none; text-shadow: 0 1px 8px rgba(0, 0, 0, .5); }
@@ -105,8 +109,11 @@ kbd { font: 18px/1 var(--osd); padding: 1px 7px 0; border: 1px solid var(--line)
 .mi:hover:not(:disabled)::before, .mi:focus-visible::before { opacity: 1; transform: none; left: -16px; }
 .mi:disabled { opacity: .35; cursor: not-allowed; }
 .mi.go::before { opacity: 1; transform: none; left: -18px; }
+#title .keys span { white-space: nowrap; margin-right: 16px; }
 #title .keys { margin: 0; color: var(--paper); opacity: .85; font: 400 15px/1.9 var(--body); text-shadow: 0 1px 8px rgba(0, 0, 0, .6); }
-.savenote { margin: -10px 0 0; font: 400 13px/1.4 var(--body); color: var(--dim); text-shadow: 0 1px 8px rgba(0, 0, 0, .6); }
+.savenote { margin: -10px 0 0; font: 400 13px/1.4 var(--body); color: var(--dim); text-shadow: var(--osd-edge); }
+@media (max-height: 430px) { #title { align-items: safe flex-end; overflow-y: auto; } #title .wrap { gap: 8px; padding-top: 44px; padding-bottom: 18px; } #title h1 { font-size: clamp(50px, 17vh, 80px); } #title .mi { font-size: 30px; } #title .keys { display: none; } .savenote { margin: 0; } }
+@media (max-height: 360px) { #title .tag { display: none; } }
 #titleOsd { position: absolute; left: calc(var(--gx) + 14px); top: calc(var(--gy) + 14px); }
 
 /* tapes (chapters) */
@@ -163,19 +170,21 @@ kbd { font: 18px/1 var(--osd); padding: 1px 7px 0; border: 1px solid var(--line)
 #hubHud { position: fixed; inset: 0; pointer-events: none; }
 #hubHud > * { pointer-events: auto; }
 #hhL { position: absolute; left: calc(var(--gx) + 14px); top: calc(var(--gy) + 14px); display: grid; gap: 6px; pointer-events: none; }
-#hhL small { font: 400 15px var(--body); opacity: .8; text-shadow: 0 1px 6px rgba(0, 0, 0, .5); }
+#hhL small { font: 400 15px var(--body); text-shadow: var(--osd-edge); }
 #hhR { position: absolute; right: calc(var(--gx) + 14px); top: calc(var(--gy) + 12px); display: flex; gap: 16px; align-items: center; text-shadow: 0 1px 8px rgba(0, 0, 0, .5); font: 700 17px var(--body); font-variant-numeric: tabular-nums; }
 #hhR .sh::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 8px; background: var(--glow); transform: rotate(45deg); }
 #hhR .cn::before { content: ""; display: inline-block; width: 9px; height: 13px; margin-right: 8px; background: #a8703c; border-radius: 50% 50% 45% 45%; }
 #hhR .md::before { content: ""; display: inline-block; width: 11px; height: 11px; margin-right: 8px; background: #ffcf3f; border-radius: 50%; }
 #hubPrompt { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(max(26px, env(safe-area-inset-bottom, 0px)) + 20px); padding: 10px 16px; border: 1px solid var(--line); border-radius: 4px; background: rgba(13, 15, 19, .72); font: 400 17px var(--body); pointer-events: none; white-space: nowrap; }
-body.touch #hubPrompt { bottom: 130px; }
+body.touch #hubPrompt { top: calc(var(--gy) + 46px); left: calc(var(--gx) + 14px); transform: none; bottom: auto; font-size: 15px; padding: 8px 12px; background: rgba(13, 15, 19, .92); white-space: normal; max-width: 46vw; } /* under the Basecamp label: clear of Arlo and the thumb buttons */
 .panel.wide { width: min(600px, 100%); }
+.panel > .row:last-child { position: sticky; bottom: -26px; margin: 0 -28px -26px; padding: 12px 28px 26px; background: var(--panel); border-top: 1px solid var(--line); z-index: 1; } /* close and confirm never scroll out of reach */
+.panel.paper > .row:last-child { background: #ede5d1; border-top-color: rgba(60, 100, 160, .2); }
 /* settings: a camcorder setup menu, one row per option with arrows either side of the value */
 #settings, #ask { z-index: 45; } /* above whichever screen opened them */
 #setBox { gap: 0; }
 #setBox h2 { margin-bottom: 8px; }
-#setBox .sec { margin: 14px 0 2px; font: 700 15px var(--body); color: var(--dim); }
+#setBox .sec, .panel .sec { margin: 14px 0 2px; font: 700 15px var(--body); color: var(--dim); }
 #setBox .sec small { font-weight: 400; }
 .set { display: grid; grid-template-columns: 1fr 38px 5.2em 38px; align-items: center; gap: 6px; padding: 5px 0; border-bottom: 1px solid var(--line); }
 .set .sl { font: 600 17px/1.2 var(--body); }
@@ -204,9 +213,9 @@ body.touch #hubPrompt { bottom: 130px; }
 .mrow { display: inline-flex; align-items: center; gap: 8px; }
 .mrow::before { content: ""; width: 12px; height: 12px; border-radius: 50%; background: rgba(239, 236, 228, .22); }
 .mrow.m1::before { background: #c8814a; } .mrow.m2::before { background: #c9d0dc; } .mrow.m3::before { background: #ffcf3f; }
-#parN { font: 22px/1 var(--osd); letter-spacing: .5px; text-shadow: 0 1px 8px rgba(0, 0, 0, .5); }
+#parN { font: 22px/1 var(--osd); letter-spacing: .5px; text-shadow: var(--osd-edge); }
 #parN.late { opacity: .6; }
-#ghostN { font: 700 14px var(--body); text-shadow: 0 1px 6px rgba(0, 0, 0, .55); } #ghostN.ahead { color: #8ff0b0; } #ghostN.behind { color: #ffb0a0; }
+#ghostN { font: 700 14px var(--body); text-shadow: var(--osd-edge); } #ghostN.ahead { color: #8ff0b0; } #ghostN.behind { color: #ffb0a0; }
 #resNote { color: var(--amber); font-weight: 700; }
 .prow { display: grid; grid-template-columns: 30px 1fr auto; gap: 12px; align-items: center; width: 100%; padding: 11px 4px; border: 0; border-bottom: 1px solid var(--line); background: none; text-align: left; }
 .prow:hover:not(:disabled) { background: rgba(255, 255, 255, .05); }
@@ -258,7 +267,8 @@ body.touch #hubPrompt { bottom: 130px; }
 .peek b { font: italic 400 30px/1.1 Georgia, serif; color: #2b2a33; }
 .peek small { font: italic 400 16px Georgia, serif; }
 .panel.paper .peek p { margin: 0; font-size: 20px; line-height: 1.45; color: #2b2a33; }
-@media (max-width: 700px) { .peek { grid-template-columns: 1fr; align-content: center; gap: 14px; padding: 20px; } .peek b { font-size: 24px; } .panel.paper .peek p { font-size: 17px; } }
+@media (max-height: 430px) { .peek { gap: 18px; padding: 18px 22px; } .peek b { font-size: 24px; } .panel.paper .peek p { font-size: 16px; } }
+@media (max-width: 520px) { .peek { grid-template-columns: 1fr; align-content: center; gap: 14px; padding: 20px; } .peek b { font-size: 24px; } .panel.paper .peek p { font-size: 17px; } }
 .note small { font: italic 400 13px Georgia, serif; color: #5a5248; }
 .note .q4 { color: #b8338f; } .note .pc { color: #5a5248; font-size: 12.5px; } .odt { width: 100%; border-collapse: collapse; font: italic 14px/1.3 Georgia, serif; color: #5a5446; font-variant-numeric: tabular-nums; } .odt th, .odt td { padding: 3px 6px; text-align: right; font-weight: 400; white-space: nowrap; } .odt th:first-child { text-align: left; padding-left: 0; } .odt tr:first-child th { font-size: 12px; color: #8a8476; } 
 .note .q0 { color: #7a7466; } .note .q1 { color: #2f7a4a; } .note .q2 { color: #2f5e9c; } .note .q3 { color: #a8740a; }
@@ -322,13 +332,17 @@ body.still #game { transition: filter .3s; }
 @media (max-height: 520px) {
   #titleOsd { display: none; }
   #title h1 { font-size: min(21vh, 16vw); } #title .wrap { gap: 10px; padding-bottom: 22px; } .mi { font-size: 30px; } #title .tag { font-size: 15px; }
-  .panel h2 { font-size: 34px; } .sheet h2 { font-size: 40px; } .stats { font-size: 15px; } .stats span { padding: 6px 0; } .panel { padding: 18px 22px; }
+  .panel h2 { font-size: 34px; } .sheet h2 { font-size: 40px; } .stats { font-size: 15px; } .stats span { padding: 6px 0; } .panel { padding: 18px 22px; } .panel > .row:last-child { bottom: -18px; margin: 0 -22px -18px; padding: 10px 22px 18px; }
 }
+@media (max-height: 520px) { #results { align-items: safe center; overflow-y: auto; } #results .sheet { max-height: none; } .stats { grid-template-columns: 1fr auto 1fr auto; column-gap: 18px; } #results .row { position: sticky; bottom: 0; padding: 10px 0 max(10px, env(safe-area-inset-bottom, 0px)); background: linear-gradient(rgba(7, 8, 11, 0), rgba(7, 8, 11, .96) 28%); } .sheet .text { gap: 10px; } .sheet p { font-size: 15px; } }
+@media (max-height: 430px) { #reel { transform: translateY(-50%) scale(.8); } #reel .res { font-size: 18px; } .print { max-width: 300px; } }
+body.still #touch .tb:not(.big) { opacity: .3; } /* during the reel only Jump (skip) matters */
+@media (max-width: 960px) { #hhR { flex-wrap: wrap; justify-content: flex-end; gap: 6px 8px; max-width: 70vw; font-size: 14px; } #hhR::after { content: ""; flex-basis: 100%; order: 1; height: 0; } #hhR .md, #hhR .cn, #hhR .sh { order: 2; margin-left: 6px; } } /* Basecamp counters drop under the buttons instead of running into the camp name */
 @media (max-width: 700px) {
   .sheet { grid-template-columns: 1fr; gap: 22px; overflow: auto; }
   .print { max-width: 420px; }
   #hudL { max-width: 46vw; } #hudStage { font-size: 22px; }
-  #hudR { gap: 8px; top: calc(var(--gy) + 8px); } #stat { gap: 10px; }
+  #hudR { gap: 8px; top: calc(var(--gy) + 8px); } #stat { gap: 8px; } .hl { display: none; } .tb2 { padding-left: 8px; padding-right: 8px; } body.touch .tb2 { padding-left: 9px; padding-right: 9px; }
   #chase { top: calc(var(--gy) + 82px); width: 62vw; }
   #score { top: calc(var(--gy) + 52px); font-size: 36px; }
   #dlg { grid-template-columns: 1fr; padding-bottom: max(30px, env(safe-area-inset-bottom, 0px)); } #dlg canvas { display: none; }
@@ -364,6 +378,8 @@ body.need-rot #rotate { display: flex; }
 #callout.big b { color: #ffcf3f; } #callout.big small { color: #fff; }
 @keyframes callout { 0% { opacity: 0; transform: translateX(-50%) scale(.5); } 15% { opacity: 1; transform: translateX(-50%) scale(1.08); } 25% { transform: translateX(-50%) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translateX(-50%) translateY(-18px); } }
 #hint { position: fixed; left: 50%; bottom: calc(max(26px, env(safe-area-inset-bottom, 0px)) + 120px); transform: translateX(-50%); padding: 12px 18px; border-radius: 4px; background: rgba(13, 15, 19, .82); border: 1px solid var(--line); font: 400 19px var(--body); pointer-events: none; max-width: min(92vw, 660px); width: max-content; text-align: center; animation: hup .3s both; }
+body.touch #hint { top: calc(var(--gy) + 64px); right: calc(var(--gx) + 14px); left: auto; bottom: auto; max-width: min(48vw, 420px); font-size: 14px; padding: 8px 12px; text-align: right; animation: hup2 .3s both; } /* top right, under the HUD: clear of the slope ahead and the stage name */
+@keyframes hup2 { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes hup { from { transform: translate(-50%, 10px); opacity: 0; } to { transform: translate(-50%, 0); opacity: 1; } } /* keeps the centring: the shared fade-up ended on transform: none and pushed tips off to the right */
 @media (prefers-reduced-motion: reduce) { #callout.go { animation-duration: 1ms; opacity: 1; } }
 /* developer mode: backtick opens it */
@@ -380,7 +396,7 @@ body.need-rot #rotate { display: flex; }
 <div id="hud" class="hidden">
   <div id="hudL"><div class="osd rec" id="timeN">00:00:00</div><div id="hudEra">Tape 1</div><div id="hudStage">Ranger Road</div><div id="parN"></div><div id="ghostN"></div></div>
   <div id="chase" class="hidden"><small id="chaseLbl">Yeti ahead</small><div id="chaseBar"><div id="chaseFill"></div></div></div>
-  <div id="hudR"><div id="stat"><span class="hl">Boost</span><span class="bm" id="boostM" title="Boost: hold Shift"><i id="boostF"></i></span><span class="batt" id="hearts"><i></i><i></i><i></i></span><span id="shardN">0 / 0</span></div><button class="tb2" id="bMute" aria-label="Sound on or off">SOUND</button><button class="tb2" id="bPause" aria-label="Pause">PAUSE</button></div>
+  <div id="hudR"><div id="stat"><span class="hl">Boost</span><span class="bm" id="boostM" title="Boost: hold Shift"><i id="boostF"></i></span><span class="batt" id="hearts"><i></i><i></i><i></i></span><span id="shardN">0 / 0</span></div><button class="tb2" id="bMute" aria-label="Sound on or off">Sound</button><button class="tb2" id="bPause" aria-label="Pause">Pause</button></div>
   <div id="score">0<small>points</small></div>
   <div id="comboN"></div>
 </div>
@@ -395,12 +411,12 @@ body.need-rot #rotate { display: flex; }
   <p class="tag">Arlo Finch needs one photo of the yeti. He's about to chase it through 66 million years.</p>
   <div class="menu"><button class="mi go" id="bPlay">New game</button><button class="mi" id="bCont">Continue</button><button class="mi" id="bFree">Free ride</button><button class="mi" id="bSet">Settings</button></div>
   <p class="savenote" id="saveNote">Progress saves in this browser.</p>
-  <p class="keys"><kbd>Space</kbd> jump &nbsp; <kbd>←</kbd> brake <kbd>→</kbd> push, or flip in the air &nbsp; <kbd>↓</kbd> tuck, or grab in the air &nbsp; <kbd>Shift</kbd> boost &nbsp; <kbd>P</kbd> pause &nbsp; A controller works too.</p>
+  <p class="keys"><span><kbd>Space</kbd> jump</span> <span><kbd>←</kbd> brake <kbd>→</kbd> push, or flip in the air</span> <span><kbd>↓</kbd> tuck, or grab in the air</span> <span><kbd>Shift</kbd> boost</span> <span><kbd>P</kbd> pause</span><br><span>A controller works too.</span></p>
 </div></div>
 
 <div id="hubHud" class="hidden">
   <div id="hhL"><div class="osd rec">Basecamp</div><small id="hhHint">Walk to a tape door to ski.</small></div>
-  <div id="hhR"><span class="md" id="hhMed">0 of 18</span><span class="cn" id="hhCone">0 of 12</span><span class="sh" id="hhBank">0</span><button class="tb2" id="bAlbum" aria-label="Open the sketchbook">SKETCHBOOK</button><button class="tb2" id="bMute2" aria-label="Sound on or off">SOUND</button><button class="tb2" id="bSet2" aria-label="Settings">SETTINGS</button><button class="tb2" id="bHubMenu" aria-label="Back to the title screen">MENU</button></div>
+  <div id="hhR"><span class="md" id="hhMed">0 of 18</span><span class="cn" id="hhCone">0 of 12</span><span class="sh" id="hhBank">0</span><button class="tb2" id="bAlbum" aria-label="Open the sketchbook">Sketchbook</button><button class="tb2" id="bMute2" aria-label="Sound on or off">Sound</button><button class="tb2" id="bSet2" aria-label="Settings">Settings</button><button class="tb2" id="bHubMenu" aria-label="Back to the title screen">Menu</button></div>
 </div>
 <div id="hubPrompt" class="hidden"></div>
 <div id="callout" aria-live="polite"></div>
@@ -411,14 +427,14 @@ body.need-rot #rotate { display: flex; }
 <div id="ask" class="ov dim hidden"><div class="panel" role="alertdialog" aria-labelledby="askH"><h2 id="askH"></h2><p id="askP"></p><div class="row"><button class="btn" id="askNo"></button><button class="btn danger" id="askYes"></button></div></div></div>
 <div id="settings" class="ov dim hidden"><div class="panel wide" id="setBox" role="dialog" aria-label="Settings"></div></div>
 
-<div id="chapterCard" class="ov hidden"><div id="ccNum">TAPE 1</div><div id="ccEra">Today</div><div id="ccTitle">The North Woods</div></div>
+<div id="chapterCard" class="ov hidden"><div id="ccNum">Tape 1</div><div id="ccEra">Today</div><div id="ccTitle">The North Woods</div></div>
 
 <div id="rotate" class="ov" aria-live="polite"><div><i class="ph"></i><p>Turn your phone sideways to ski.</p><small>The run is paused until you do.</small></div></div>
 <div id="flash"></div>
 <div id="cut" aria-live="polite"><div><small id="cutA"></small><b id="cutB"></b></div></div>
 <div id="reel" class="hidden" aria-live="polite"><div class="stl">Still</div><div class="wrap" id="reelWrap"><div class="burst" id="reelBurst"></div><div class="win"><div class="track" id="reelTrack"></div><div class="fade"></div><div class="mark"></div></div></div><div class="res" id="reelRes"></div></div>
 <div id="lbTop" class="hidden"></div>
-<div id="dlg" class="hidden" role="dialog" aria-live="polite"><canvas id="face" width="192" height="192"></canvas><div><div id="dlgName"></div><div id="dlgText"></div></div><div id="dlgMore">SPACE</div></div>
+<div id="dlg" class="hidden" role="dialog" aria-live="polite"><canvas id="face" width="192" height="192"></canvas><div><div id="dlgName"></div><div id="dlgText"></div></div><div id="dlgMore">Space</div></div>
 
 <div id="results" class="ov dim hidden"><div class="sheet">
   <figure class="print"><img id="resPhoto" alt="Frame grab from the run"><div class="stamp" id="rank">A</div><figcaption id="resCap">Frame grab</figcaption></figure>
@@ -1315,7 +1331,7 @@ function drawHub(VW) {
   if (vis(HUBX.shop)) { const x = HUBX.shop, y = baseAt(x); g.strokeStyle = ink; g.lineWidth = 3; g.fillStyle = '#5a3a22'; g.fillRect(x - 100, y - 100, 6, 100); g.fillRect(x + 94, y - 100, 6, 100); g.fillRect(x - 100, y - 70, 200, 5);
     for (let k = 0; k < 8; k++) { g.fillStyle = k % 2 ? '#fff7e8' : '#c0392b'; g.beginPath(); g.moveTo(x - 110 + k * 27.5, y - 112); g.lineTo(x - 82.5 + k * 27.5, y - 112); g.lineTo(x - 90 + k * 27.5, y - 86); g.lineTo(x - 105 + k * 27.5 + 10, y - 86); g.closePath(); g.fill(); g.stroke(); }
     Object.keys(PARK).forEach((id, k) => { const px = x - 70 + k * 28; g.fillStyle = PARK[id].c; g.strokeStyle = ink; g.lineWidth = 2; rr(px - 9, y - 66, 18, 30, 5); g.fill(); g.stroke(); g.fillStyle = PARK[id].s; g.fillRect(px - 9, y - 50, 18, 3); });
-    board(x, y - 168, 170, 'Dawa’s outfitters', 'Parkas for shards'); drawPerson(HUBX.dawa, baseAt(HUBX.dawa), '#c0392b', 'pom', '#e6c23a');
+    board(x, y - 168, 170, 'Dawa’s outfitters', 'Parkas to earn or buy'); drawPerson(HUBX.dawa, baseAt(HUBX.dawa), '#c0392b', 'pom', '#e6c23a');
     if (parkaReady()) { const dx = HUBX.dawa, ay = baseAt(dx) - 212 + Math.sin(t * 5) * 5; g.fillStyle = '#ff4a2b'; g.strokeStyle = ink; g.lineWidth = 2.5; g.beginPath(); g.moveTo(dx - 10, ay - 14); g.lineTo(dx + 10, ay - 14); g.lineTo(dx, ay); g.closePath(); g.fill(); g.stroke(); } } /* a parka is waiting: the same marker as the next tape */
   CONES.forEach((cx, i) => { if (!save.cones.includes(i) && vis(cx)) drawCone(cx, baseAt(cx)); });
   g.textAlign = 'start';
@@ -1392,7 +1408,7 @@ function music() {
   }
   AU.bus = null;
 }
-function setMute(m) { AU.muted = m; store.set('hourstone_mute', m); if (AU.m) AU.m.gain.value = m ? 0 : 0.6; $('bMute').textContent = $('bMute2').textContent = m ? 'MUTED' : 'SOUND'; }
+function setMute(m) { AU.muted = m; store.set('hourstone_mute', m); if (AU.m) AU.m.gain.value = m ? 0 : 0.6; $('bMute').textContent = $('bMute2').textContent = m ? 'Muted' : 'Sound'; }
 
 /* ================= flow ================= */
 const PARK = {
@@ -1495,7 +1511,7 @@ function startTitle() {
 function startChapter(ci) {
   show('title', false); hideHub(); demo = false;
   buildLevel(ci, 0); respawn(true); camSnap();
-  state = 'card'; $('ccNum').textContent = 'TAPE ' + (ci + 1) + ' OF ' + CH.length; $('ccEra').textContent = CH[ci].era; $('ccTitle').textContent = CH[ci].title; show('chapterCard', true); sfx.clear();
+  state = 'card'; $('ccNum').textContent = 'Tape ' + (ci + 1) + ' of ' + CH.length; $('ccEra').textContent = CH[ci].era; $('ccTitle').textContent = CH[ci].title; show('chapterCard', true); sfx.clear();
   setTimeout(() => { show('chapterCard', false); dialog(CH[ci].intro, () => startStage(ci, 0, true)); }, 2400);
 }
 function startStage(ci, si, skipBefore) {
@@ -1504,7 +1520,7 @@ function startStage(ci, si, skipBefore) {
     ['title', 'fail', 'results', 'pause', 'chapterCard', 'ending'].forEach(i => show(i, false)); hideHub();
     demo = false; buildLevel(ci, si); P.maxH = settings.battery; P.hearts = P.maxH; respawn(true); camSnap(); state = 'play'; L.rec = []; L.gT = 0; L.ghost = store.get('hourstone_ghost3_' + ci + '-' + si, null); $('ghostN').textContent = '';
     show('hud', true); $('hud').classList.remove('free'); show('touch', isTouch); show('chase', !!L.yeti); $('tJ').textContent = 'Jump';
-    $('hudEra').textContent = 'Tape ' + (ci + 1) + ', ' + CH[ci].era; $('hudStage').textContent = st.name; $('chaseLbl').textContent = L.lava ? 'LAVA' : 'YETI'; hudT = 1;
+    $('hudEra').textContent = 'Tape ' + (ci + 1) + ', ' + CH[ci].era; $('hudStage').textContent = st.name; $('chaseLbl').textContent = L.lava ? 'Lava' : 'Yeti'; hudT = 1;
   };
   if (!skipBefore && st.before && !save.told[bk]) { save.told[bk] = 1; persist(); hideHub(); buildLevel(ci, si); respawn(true); camSnap(); dialog(st.before, go); } else go();
 }
@@ -1847,12 +1863,14 @@ function launch(ci, si) {
 
 /* Dawa's outfitters: parkas for shards, or for pinecones */
 function openShop() {
-  const rows = Object.keys(PARK).map(id => {
+  const row = id => {
     const p = PARK[id], own = save.owned.includes(id), eq = save.parka === id, nC = save.cones.length;
     const set = p.set != null, can = own || (set ? pageDone(p.set) : p.cones ? nC >= p.cones : save.bank >= p.p);
     const st = eq ? 'Wearing' : own ? 'Wear' : set ? (pageDone(p.set) ? 'Claim' : pageN(p.set) + ' of 6 drawn') : p.cones ? (nC >= p.cones ? 'Claim' : nC + ' of ' + p.cones + ' pinecones') : p.p + ' shards';
     return `<button class="prow" data-p="${id}" ${!can || eq ? 'disabled' : ''}><i style="background:${p.c}"></i><span><b>${p.n}</b><br><small>${set ? 'Fill the sketchbook page for ' + CH[p.set].title : p.cones ? 'Free for twelve pinecones' : p.p ? 'Costs ' + p.p + ' shards' : 'Standard issue'}</small></span><em>${st}</em></button>`;
-  }).join('');
+  };
+  const ids = Object.keys(PARK), grp = (h, f) => { const g = ids.filter(id => f(PARK[id])); return g.length ? `<div class="sec">${h}</div>` + g.map(row).join('') : ''; };
+  const rows = grp('Bought with shards', p => p.set == null && !p.cones) + grp('Earned by filling a sketchbook page', p => p.set != null) + grp('Earned with pinecones', p => !!p.cones); /* grouped by how you get them */
   panel(`<div class="top"><h2>Dawa's outfitters</h2><span class="bank">${save.bank}</span></div><p>Parkas change how Arlo looks on the mountain, not how he skis.</p><div>${rows}</div><div class="row"><button class="btn" id="hpClose">Back to camp</button></div>`);
   $('hpBox').querySelectorAll('.prow').forEach(b => b.onclick = () => {
     const id = b.dataset.p, p = PARK[id];
@@ -1981,7 +1999,7 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; tp.clear(); touch.l = touch.r = touch.d = touch.b = touch.j = false; document.querySelectorAll('#touch .tb.on').forEach(b => b.classList.remove('on')); if (state === 'play') pause(true); });
 if (isTouch) document.querySelector('#title .keys').textContent = 'Jump button to jump. In the air, Push and Brake become flip buttons. Tuck grabs, and Boost spends your boost.';
-$('dlg').addEventListener('click', () => advance()); $('dlgMore').textContent = isTouch ? 'TAP' : 'SPACE';
+$('dlg').addEventListener('click', () => advance()); $('dlgMore').textContent = isTouch ? 'Tap' : 'Space';
 const tp = new Map(), TB = { tL: 'l', tR: 'r', tD: 'd', tB: 'b', tJ: 'j' }; /* each finger and the button under it: slide from one button to another and the new one presses */
 const tbAt = (x, y) => { const el = document.elementFromPoint(x, y), b = el && el.closest ? el.closest('#touch .tb') : null; return b ? b.id : null; };
 function tSync() { const on = new Set(tp.values()); for (const id in TB) { touch[TB[id]] = on.has(id); $(id).classList.toggle('on', on.has(id)); } }
