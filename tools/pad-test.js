@@ -22,5 +22,15 @@ const { chromium } = require('playwright'), path = require('path'), routeFonts =
   console.log('d-pad down focus ->', await p.evaluate(() => document.activeElement.id));
   await p.evaluate(() => { __pad.buttons[12].pressed = true; }); await p.waitForTimeout(100); await p.evaluate(() => { __pad.buttons[12].pressed = false; }); await p.waitForTimeout(500);
   await press(0); console.log('A on', 'Resume ->', await p.evaluate(() => __hs.state));
+  // unplugging while holding a direction must release it
+  await p.evaluate(() => { __pad.buttons[15].pressed = true; }); await p.waitForTimeout(150);
+  const held = await p.evaluate(() => __hs.keys.ArrowRight === true);
+  await p.evaluate(() => { __pad.connected = false; }); await p.waitForTimeout(150);
+  console.log('unplugged while holding right: held before', held, '| released after', await p.evaluate(() => !__hs.keys.ArrowRight));
+  await p.evaluate(() => { __pad.connected = true; __pad.buttons[15].pressed = false; }); await p.waitForTimeout(150);
+  // a Space press in the same moment the stage ends must not skip the results
+  const st = await p.evaluate(() => { __hs.finishStage(); dispatchEvent(new KeyboardEvent('keydown', { code: 'Space', key: ' ' })); dispatchEvent(new KeyboardEvent('keyup', { code: 'Space', key: ' ' })); return __hs.state; });
+  console.log('Space on the finish frame -> still on', st);
+  if (!held || st !== 'results') { console.log('FAIL'); process.exitCode = 1; }
   console.log('errors', errs); await b.close();
 })();

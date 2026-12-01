@@ -51,10 +51,9 @@ kbd { font: 18px/1 var(--osd); padding: 1px 7px 0; border: 1px solid var(--line)
 .batt i.on { background: var(--paper); }
 .batt.low i.on { background: var(--rec); }
 #shardN { display: inline-flex; gap: 9px; align-items: center; padding: 0 3px; }
-#shardN i { width: 11px; height: 11px; transform: rotate(45deg); border: 2px solid var(--c); background: transparent; opacity: .55; }
-#shardN i.on { background: var(--c); opacity: 1; box-shadow: 0 0 8px var(--c); } /* a gem per shard, lit in its era's colour */
+.gem { width: 11px; height: 11px; transform: rotate(45deg); border: 2px solid var(--c); background: transparent; opacity: .55; }
+.gem.on { background: var(--c); opacity: 1; box-shadow: 0 0 8px var(--c); } /* a gem per shard, lit in its era's colour: HUD and results */
 .stats .gems { display: inline-flex; gap: 10px; justify-content: flex-end; align-items: center; }
-.stats .gems i { width: 11px; height: 11px; transform: rotate(45deg); border: 2px solid var(--c); opacity: .5; } .stats .gems i.on { background: var(--c); opacity: 1; box-shadow: 0 0 6px var(--c); }
 .tb2 { font: 22px/1 var(--osd); letter-spacing: .5px; padding: 8px 11px 6px; border: 1px solid var(--line); border-radius: 4px; background: rgba(13, 15, 19, .55); color: var(--paper); }
 .tb2:hover { background: rgba(13, 15, 19, .8); }
 body.touch .tb2 { min-height: 44px; padding: 10px 12px 8px; }
@@ -1557,7 +1556,7 @@ function finishStage() {
   $('resTitle').textContent = L.S.name; $('rank').textContent = rank; $('resCap').textContent = (L.shot ? 'Frame grab: ' + L.shot.n.toLowerCase() + ', ' + fmt(L.shot.t) : 'Frame grab, ' + fmt(L.time)) + '. Tape ' + (L.ci + 1) + ', ' + L.C.era + '.';
   $('resNote').textContent = (newF.length ? 'New in the sketchbook: ' + newF.map(f => f.it.name + ' (' + RARITY[f.it.r].toLowerCase() + ')').join(', ') + '. ' + (newF.some(f => f.page) ? 'A page is full, so Dawa has a parka for you. ' : '') : 'Nothing new for the sketchbook this time. ') + (L.newT && L.newT.length ? 'New in your trick list: ' + L.newT.join(', ').toLowerCase() + '. ' : '') + (med > pm ? MEDAL[med] + ' medal earned. ' : newBest && prev && prev.time ? 'New best time. ' : '') + (med < 3 ? MEDAL[med + 1] + ' needs ' + fmt(par[2 - med]) + ' or less.' : med > pm ? '' : 'Gold again. Nothing left to beat but your own time.');
   $('resPhoto').src = (L.shot ? L.shot.c : snapFrame()).toDataURL('image/jpeg', 0.82);
-  $('resStats').innerHTML = `<span>Time</span><span>${fmtT(L.time)}</span><span>Medal</span><span class="mrow m${med}">${MEDAL[med]}</span><span>Shards</span><span class="gems" aria-label="${L.got} of ${tot}">${L.shards.map(sd => `<i class="${sd.got ? 'on' : ''}" style="--c:${sd.c || '#7fe3ff'}"></i>`).join('')}</span><span>Tricks landed</span><span>${L.tricks}${L.maxCombo > 1 ? ', best combo ' + L.maxCombo : ''}</span><span>Crashes</span><span>${L.crashes}</span><span>Shards earned</span><span>+${gain} shards</span><span>Sketchbook finds</span><span>${allF.length}${allF.length > 1 ? ', ' + (allF.length - 1) + ' from flips' : ''}</span>`;
+  $('resStats').innerHTML = `<span>Time</span><span>${fmtT(L.time)}</span><span>Medal</span><span class="mrow m${med}">${MEDAL[med]}</span><span>Shards</span><span class="gems" aria-label="${L.got} of ${tot}">${L.shards.map(sd => `<i class="gem${sd.got ? ' on' : ''}" style="--c:${sd.c || '#7fe3ff'}"></i>`).join('')}</span><span>Tricks landed</span><span>${L.tricks}${L.maxCombo > 1 ? ', best combo ' + L.maxCombo : ''}</span><span>Crashes</span><span>${L.crashes}</span><span>Shards earned</span><span>+${gain} shards</span><span>Sketchbook finds</span><span>${allF.length}${allF.length > 1 ? ', ' + (allF.length - 1) + ' from flips' : ''}</span>`;
   $('resNext').textContent = last ? 'Back to basecamp' : 'Next stage'; show('resHub', !last);
   show('hud', false); show('touch', false); show('hint', false); hintOn = null; show('results', true); $('resNext').focus(); setTimeout(() => { if (state === 'results') { noise(0.12, 0.25); tone(110, 0.25, 'triangle', 0.08, 60); if (med) [523, 659, 784, 1047].slice(0, med + 1).forEach((q, i) => tone(q, 0.18, 'triangle', 0.05, 0, AU.ac && AU.ac.currentTime + 0.1 + i * 0.08)); } }, 650); /* thud of the stamp, then a little fanfare per medal */
 }
@@ -1964,7 +1963,8 @@ const PADMAP = [[0, 'Space'], [1, 'Escape'], [3, 'KeyI'], [2, 'ShiftLeft'], [5, 
 const padWas = {}; let padOn = false;
 addEventListener('gamepadconnected', () => { padOn = true; });
 function padTick() { /* a standard controller becomes key presses, so every screen already understands it */
-  if (!padOn || !navigator.getGamepads) return; const gp = [...navigator.getGamepads()].find(g => g && g.connected); if (!gp) return;
+  if (!padOn || !navigator.getGamepads) return; const gp = [...navigator.getGamepads()].find(g => g && g.connected);
+  if (!gp) { for (const code in padWas) { dispatchEvent(new KeyboardEvent('keyup', { code, key: code })); delete padWas[code]; } return; } /* unplugged or out of battery: let go of everything it held */
   const now = {}; for (const [b, code] of PADMAP) if (gp.buttons[b] && gp.buttons[b].pressed) now[code] = true;
   const ax = gp.axes[0] || 0, ay = gp.axes[1] || 0; if (ax < -0.5) now.ArrowLeft = true; if (ax > 0.5) now.ArrowRight = true; if (ay > 0.6) now.ArrowDown = true; if (ay < -0.6) now.ArrowUp = true;
   for (const code of new Set([...Object.keys(now), ...Object.keys(padWas)])) {
@@ -1982,6 +1982,7 @@ addEventListener('keydown', e => {
   keys[e.code] = true;
   if (state === 'settings') { settingsKey(e); return; }
   if (state === 'ask') { if (e.code === 'Escape') askClose(false); else if (e.code === 'Space' && document.activeElement && document.activeElement.tagName === 'BUTTON') document.activeElement.click(); else navFocus(e.code); return; }
+  if (state !== stateWas) { stateWas = state; stateAt = performance.now(); } /* a press can arrive before the next frame notices the new screen */
   if (MENU_BOX[state]) { if (navFocus(e.code)) return; const a = document.activeElement; if (e.code === 'Space' && !e.repeat && performance.now() - stateAt > 450 && a && (a.tagName === 'BUTTON' || a.classList.contains('note')) && $(MENU_BOX[state]).contains(a)) { a.click(); return; } } /* a jump held over the finish line doesn't skip the results */
   if (e.repeat) return;
   if (state === 'dialog' && ['Space', 'Enter', 'KeyZ', 'ArrowRight'].includes(e.code)) { advance(); return; }
@@ -2066,7 +2067,7 @@ function frame(now) {
   cam.x = lerp(cam.x, tx, 1 - Math.exp(-8 * dt)); { const sy = P.y - cam.y, fast = sy < 540 * 0.2 || sy > 540 * 0.8; cam.y = lerp(cam.y, ty, 1 - Math.exp(-(sy < 540 * 0.1 ? 40 : fast ? 18 : cv ? 9 : 6) * dt)); if (P.y - cam.y < 540 * 0.22) cam.y = P.y - 540 * 0.22; /* Arlo's head never leaves the top of the screen */ } /* catch up quickly when Arlo nears the top or bottom edge */
   render(dt);
   if (state === 'play' && (hudT += dt) > 0.1) {
-    hudT = 0; $('hearts').innerHTML = Array.from({ length: P.maxH || 3 }, (_, k) => '<i class="' + (k < P.hearts ? 'on' : '') + '"></i>').join(''); $('hearts').classList.toggle('low', P.hearts === 1); { const sn = $('shardN'), key = L.shards.map(sd => (sd.got ? 1 : 0) + (sd.c || '')).join(''); if (sn.dataset.k !== key) { sn.dataset.k = key; sn.innerHTML = L.shards.map(sd => `<i class="${sd.got ? 'on' : ''}" style="--c:${sd.c || '#7fe3ff'}"></i>`).join(''); sn.setAttribute('aria-label', L.got + ' of ' + L.shards.length + ' shards'); } } $('timeN').textContent = fmtTC(L.time);
+    hudT = 0; $('hearts').innerHTML = Array.from({ length: P.maxH || 3 }, (_, k) => '<i class="' + (k < P.hearts ? 'on' : '') + '"></i>').join(''); $('hearts').classList.toggle('low', P.hearts === 1); { const sn = $('shardN'), key = L.shards.map(sd => (sd.got ? 1 : 0) + (sd.c || '')).join(''); if (sn.dataset.k !== key) { sn.dataset.k = key; sn.innerHTML = L.shards.map(sd => `<i class="gem${sd.got ? ' on' : ''}" style="--c:${sd.c || '#7fe3ff'}"></i>`).join(''); sn.setAttribute('aria-label', L.got + ' of ' + L.shards.length + ' shards'); } } $('timeN').textContent = fmtTC(L.time);
     hintTick(); $('score').firstChild.nodeValue = L.score;
     if (dev.boost) L.boost = 1;
     if (L.ghost) { const gd = L.ghost; let lo = 0, hi = gd.length / 3 - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (gd[m * 3] < P.x) lo = m + 1; else hi = m; } const d = L.time - lo / 10, el = $('ghostN'); el.textContent = Math.abs(d) < 0.05 ? 'Level with your best' : Math.abs(d).toFixed(1) + ' s ' + (d < 0 ? 'ahead of' : 'behind') + ' your best'; el.className = Math.abs(d) < 0.05 ? '' : d < 0 ? 'ahead' : 'behind'; } $('boostF').style.width = (L.boost * 100).toFixed(0) + '%'; if (L.boost > (L.lastBoost || 0) + 0.02) { const m = $('boostM'); m.classList.remove('pulse'); void m.offsetWidth; m.classList.add('pulse'); } L.lastBoost = L.boost; $('score').classList.toggle('zero', !L.score); $('tL').textContent = P.ground ? 'Brake' : 'Flip back'; $('tR').textContent = P.ground ? 'Push' : 'Flip'; $('boostM').classList.toggle('full', L.boost > 0.98); $('comboN').textContent = L.combo > 1 ? 'Combo \u00d7' + Math.min(3, 1 + 0.5 * (L.combo - 1)) : '';
@@ -2076,6 +2077,6 @@ function frame(now) {
 }
 startTitle(); show('devInfo', dev.info);
 requestAnimationFrame(frame);
-window.__hs = { get P() { return P; }, get L() { return L; }, get state() { return state; }, startStage, finishStage, failStage, showEnding, startChapter, startTitle, dialog, startHub, startReel, endReel, openAlbum, openFinale, rollFind, ITEMS, END, albumCount, openTape, openShop, hubDialog, get save() { return save; }, parOf, medalOf, CONES, HUBX, enterFree, startFree, nextFree, get settings() { return settings; }, get touch() { return touch; }, makeObs, pause, crashFn: crash };
+window.__hs = { get P() { return P; }, get L() { return L; }, get state() { return state; }, startStage, finishStage, failStage, showEnding, startChapter, startTitle, dialog, startHub, startReel, endReel, openAlbum, openFinale, rollFind, ITEMS, END, albumCount, openTape, openShop, hubDialog, get save() { return save; }, parOf, medalOf, CONES, HUBX, enterFree, startFree, nextFree, get settings() { return settings; }, get touch() { return touch; }, makeObs, pause, crashFn: crash, get keys() { return keys; } };
 })();
 </script>
