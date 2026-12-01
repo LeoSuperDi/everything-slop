@@ -39,3 +39,9 @@ calorie and zone math), `nutrition.js` (food scaling, teen and adult goals, unit
 
 `cd tools && npm install`, then `node ember-test.js` (add `--light` for light mode): unit checks for the math, then
 a phone walkthrough with Claude and Open Food Facts mocked. Screenshots go to `$OUT`.
+
+## Shipping a change
+
+Bump `V` in `sw.js` and every `?v=` (in `index.html`, the imports in `app.js` and `lib/nutrition.js`) to the same
+new number. Browsers then fetch every file fresh instead of mixing a new page with an old cached stylesheet or
+script. `tools/ember-test.js` fails if any of them disagree.
