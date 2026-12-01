@@ -235,6 +235,11 @@ input[type=range] { padding: 0; border: 0; background: none; accent-color: var(-
 .sheet label { font-size: 13px; color: var(--muted); display: block; }
 .sheet label input, .sheet label select { margin-top: 4px; color: var(--text); }
 .sheet .full { margin-top: 14px; }
+.units-row { margin: 0 0 10px !important; }
+.ftin > span { font-size: 13px; color: var(--muted); display: block; }
+.ftin-row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto; align-items: center; gap: 6px; margin-top: 4px; }
+.ftin-row input { margin: 0; color: var(--text); }
+.ftin-row em { font-style: normal; color: var(--muted); font-size: 13px; }
 .sheet-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
 
 .toast { position: fixed; left: 50%; top: calc(12px + env(safe-area-inset-top)); transform: translate(-50%, -20px); opacity: 0; background: var(--surface-2); color: var(--text); border: 1px solid color-mix(in srgb, var(--ember) 40%, transparent); box-shadow: var(--shadow); padding: 10px 16px; border-radius: 12px; font-weight: 600; font-size: 14px; transition: .25s; pointer-events: none; max-width: calc(100% - 32px); z-index: 20; }

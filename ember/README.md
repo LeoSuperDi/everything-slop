@@ -6,6 +6,8 @@ A phone-first fitness tracker in plain HTML/JS (no build step).
   a logging streak, and a log with delete and undo.
 - **Body**: weigh-ins in kg or lb with a trend chart (30 days, 90 days, 1 year, all), change over the range, an
   optional goal-weight line, age stepper, height and BMI. The latest weigh-in drives the calorie maths.
+- **Units**: US (lb, ft and in) or metric (kg, cm), set in Settings or with the kg/lb switch; US-locale browsers
+  start in US units. Weight and height are always stored in kg and cm.
 - **Under 18**: ages 9 and up are allowed. Suggested calorie goals come from the US Dietary Guidelines table for age
   and sex (moderately active, never a deficit) and protein is 1.2 g/kg. Teens get no BMI, goal weight or red
   "over" ring, weight change isn't coloured good or bad, Today shows a fuel-well note, and the coach is told to keep

@@ -1,7 +1,7 @@
 // Offline shell: network-first (bypassing the HTTP cache), falling back to the cached copy when offline.
 // V must match the ?v= on every file in index.html and the imports (tools/ember-test.js checks this).
 // Bump it whenever any ember file changes, so browsers can't mix old and new files.
-const V = "5";
+const V = "6";
 const CACHE = `ember-v${V}`;
 const SHELL = ["./", "index.html", "manifest.json", "icon.svg",
   ...["style.css", "app.js", "lib/store.js", "lib/watch.js", "lib/claude.js", "lib/barcode.js", "lib/nutrition.js"].map((f) => `${f}?v=${V}`)];
