@@ -319,3 +319,36 @@ input[type=range] { padding: 0; border: 0; background: none; accent-color: var(-
 .stepper b { min-width: 44px; text-align: center; font: 700 20px "Space Grotesk", sans-serif; }
 .about-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
 .tab { font-size: 10.5px; }
+
+/* favorites */
+.star { background: none; border: 0; width: 44px; height: 44px; border-radius: 12px; font-size: 22px; line-height: 1; color: var(--muted); flex: none; margin: -8px -8px 0 auto; transition: transform .15s; }
+.star:hover { background: var(--surface-2); }
+.star.on { color: var(--fat); }
+.star.pop { animation: pop .3s ease; }
+@keyframes pop { 50% { transform: scale(1.35); } }
+.ex > div { flex: 1; min-width: 0; }
+.fav-head { display: flex; justify-content: space-between; align-items: baseline; }
+.fav-list { list-style: none; margin: 0; padding: 0; }
+.fav-list li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
+.fav-list li:first-child { border-top: 0; }
+.fav-list .meta { flex: 1; min-width: 0; }
+.fav-list .meta b { display: block; }
+.fav-list .meta small { color: var(--muted); display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fav-list .star { margin: 0; }
+.fav-toggle { display: flex; align-items: center; gap: 10px; margin-top: 12px; font-size: 14px; min-height: 44px; }
+.fav-toggle input { width: 22px; height: 22px; min-height: 0; margin: 0; accent-color: var(--ember); }
+.player-top { display: flex; align-items: center; gap: 8px; }
+.player-top h2 { flex: 1; min-width: 0; }
+.player-top .star { margin: 0; }
+
+/* equipment */
+.machine-box { margin-top: 12px; padding: 12px; background: var(--surface-2); border-radius: 14px; }
+.machine-box .chip { background: var(--surface); }
+.machine-box .chip.active { background: color-mix(in srgb, var(--ember) 16%, var(--surface)); }
+.chip-wrap { display: inline-flex; align-items: center; }
+.chip-wrap .chip { border-top-right-radius: 0; border-bottom-right-radius: 0; border-right: 0; padding-right: 10px; }
+.chip-x { min-height: 40px; width: 36px; border: 1px solid var(--line); border-left: 0; background: transparent; color: var(--muted); border-radius: 0 999px 999px 0; font-size: 16px; }
+.chip.active + .chip-x { border-color: var(--ember); color: var(--text); background: color-mix(in srgb, var(--ember) 16%, transparent); }
+.add-equip { margin-top: 10px; }
+.add-equip input { margin: 0; min-height: 44px; }
+.add-equip .btn { min-height: 44px; }

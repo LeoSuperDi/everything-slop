@@ -10,7 +10,7 @@
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap">
-  <link rel="stylesheet" href="style.css?v=6">
+  <link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
   <header class="top">
@@ -124,10 +124,16 @@
         <div class="field"><span class="label">Time <b id="minutesVal">30</b> min</span>
           <input type="range" min="10" max="90" step="5" value="30" id="minutesInput" aria-label="Workout length in minutes">
         </div>
-        <div class="field"><span class="label">Equipment</span>
-          <div class="chips" data-chip="equipment">
-            <button class="chip active">None</button><button class="chip">Dumbbells</button><button class="chip">Full gym</button><button class="chip">Bands</button>
+        <div class="field"><span class="label">Equipment <span class="muted">· pick any</span></span>
+          <div class="chips" id="equipChips" role="group" aria-label="Equipment"></div>
+          <div class="machine-box" id="machineBox" hidden>
+            <span class="label">Which machines? <span class="muted">· none picked means any</span></span>
+            <div class="chips" id="machineChips" role="group" aria-label="Machines"></div>
           </div>
+          <form class="row add-equip" id="addEquipForm">
+            <input id="addEquip" maxlength="40" placeholder="Add your own (e.g. kettlebell, TRX)" aria-label="Add your own equipment">
+            <button class="btn small" type="submit">Add</button>
+          </form>
         </div>
         <div class="field"><span class="label">Level</span>
           <div class="chips" data-chip="level">
@@ -135,9 +141,18 @@
           </div>
         </div>
         <input id="coachNotes" placeholder="Anything else? (e.g. sore knees, focus on legs)" aria-label="Extra notes for the coach">
+        <label class="fav-toggle" id="useFavsRow" hidden><input type="checkbox" id="useFavs" checked> Include my ★ favorites</label>
         <button class="btn primary wide" id="generateBtn">✦ Generate with Claude</button>
       </div>
       <div id="workoutOut"></div>
+
+      <div class="card" id="favCard">
+        <div class="fav-head"><h2 class="card-title">★ Favorites</h2><span class="muted" id="favCount"></span></div>
+        <ul class="fav-list" id="favList"></ul>
+        <p class="hint" id="favEmpty">Tap the ☆ next to any exercise in a workout to save it here.</p>
+        <button class="btn primary wide" id="favStart" hidden>▶ Start a favorites workout</button>
+        <p class="hint center" id="favNote" hidden>Runs your starred exercises back to back. No API key needed.</p>
+      </div>
     </section>
 
     <!-- BODY -->
@@ -276,6 +291,6 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script type="module" src="app.js?v=6"></script>
+  <script type="module" src="app.js?v=8"></script>
 </body>
 </html>

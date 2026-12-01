@@ -1,5 +1,5 @@
 // Pure food and workout math (no DOM), so it can be unit-tested in Node.
-import { bmr } from "./watch.js?v=6";
+import { bmr } from "./watch.js?v=8";
 
 /** Nutrition for `grams` of a product whose values are per 100 g. */
 export function scaleFood(per100, grams) {
@@ -100,8 +100,50 @@ export function buildSteps(w) {
   return steps;
 }
 
+/** Rough minutes for a list of exercises: each set is its timed length or ~40 s of reps, plus rests. */
+export function exerciseMinutes(list) {
+  let sec = 0;
+  for (const x of list) {
+    const sets = Math.max(1, Math.min(10, x.sets | 0));
+    sec += sets * ((x.work_seconds | 0) || 40) + Math.max(0, sets - 1) * (x.rest_seconds | 0);
+  }
+  return Math.max(1, Math.round(sec / 60));
+}
+
+/** A workout made only from starred exercises, run by the same player, with no Claude call. */
+export function favoritesWorkout(favs) {
+  const main = favs.map((f) => ({ name: f.name, sets: f.sets || 3, reps: f.reps || "", work_seconds: f.work_seconds || 0, rest_seconds: f.rest_seconds ?? 30, cue: f.cue || "" }));
+  const minutes = exerciseMinutes(main);
+  return {
+    title: "My favorites", summary: `${main.length} starred exercise${main.length === 1 ? "" : "s"}, back to back.`,
+    estimated_calories: Math.round(minutes * 7), // ~7 kcal/min, a typical moderate circuit
+    target_zone: "Your pace", minutes, warmup: [], main, cooldown: [],
+  };
+}
+
 /** Without a watch: Claude's calorie estimate pro-rated by time spent (capped at 1.5x the plan). */
 export function estimateWorkoutKcal(estimated, plannedMin, elapsedMin) {
   if (!plannedMin) return 0;
   return (estimated * Math.min(Math.max(0, elapsedMin), plannedMin * 1.5)) / plannedMin;
+}
+
+/* ---------- equipment ---------- */
+export const BASE_EQUIPMENT = ["None", "Dumbbells", "Bands", "Kettlebell", "Pull-up bar", "Bench", "Machines", "Full gym"];
+export const MACHINES = ["Leg press", "Cable machine", "Lat pulldown", "Chest press", "Seated row", "Shoulder press",
+  "Leg extension", "Leg curl", "Smith machine", "Treadmill", "Stationary bike", "Rowing machine", "Elliptical", "Stair climber"];
+
+/** Tap a chip: "None" clears the rest, anything else clears "None", and an empty pick falls back to "None". */
+export function toggleEquipment(selected, item) {
+  let next = selected.includes(item) ? selected.filter((x) => x !== item) : [...selected, item];
+  if (item === "None" && next.includes("None")) next = ["None"];
+  else next = next.filter((x) => x !== "None");
+  return next.length ? next : ["None"];
+}
+
+/** What the coach is told, e.g. "Dumbbells, Bands, Machines (leg press, cable machine)". */
+export function describeEquipment(selected, machines = []) {
+  if (!selected.length || (selected.length === 1 && selected[0] === "None")) return "None (bodyweight only)";
+  return selected.map((x) => x === "Machines"
+    ? (machines.length ? `Machines (${machines.map((m) => m.toLowerCase()).join(", ")})` : "Machines (any common gym machines)")
+    : x).join(", ");
 }

@@ -21,6 +21,10 @@ A phone-first fitness tracker in plain HTML/JS (no build step).
   portion slider.
 - **Coach**: Claude designs a workout for your goal, time, equipment and level, then a guided player counts sets,
   reps, rests and calories (from the watch when connected, otherwise Claude's estimate by time).
+  - **Equipment**: pick any mix (None, dumbbells, bands, kettlebell, pull-up bar, bench, machines, full gym).
+    Machines opens a list of specific machines; type in your own items too. Picks are saved.
+  - **Favorites**: star (☆) any exercise in a workout or during it. The Favorites card lists them, runs a workout of
+    just your favorites with no Claude call, and can ask Claude to include them in new workouts.
 
 Claude features need the user's own API key (Settings → AI features). It's kept in localStorage and sent only to
 api.anthropic.com. Everything else is stored only in the browser.

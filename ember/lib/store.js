@@ -5,6 +5,7 @@ const DEFAULT_PROFILE = {
   weight: 75, height: 175, age: 30, sex: "m",
   kcalGoal: 2200, proteinGoal: 140, apiKey: "",
   // US visitors start in lb and ft/in, everyone else in kg and cm
+  equipment: ["None"], machines: [], customEquipment: [],
   units: typeof navigator !== "undefined" && navigator.language === "en-US" ? "lb" : "kg", goalWeight: null,
 };
 
@@ -12,9 +13,9 @@ function load() {
   try {
     const raw = localStorage.getItem(KEY);
     const data = raw ? JSON.parse(raw) : {};
-    return { profile: { ...DEFAULT_PROFILE, ...data.profile }, days: data.days || {}, weights: data.weights || [] };
+    return { profile: { ...DEFAULT_PROFILE, ...data.profile }, days: data.days || {}, weights: data.weights || [], favorites: data.favorites || [] };
   } catch {
-    return { profile: { ...DEFAULT_PROFILE }, days: {}, weights: [] };
+    return { profile: { ...DEFAULT_PROFILE }, days: {}, weights: [], favorites: [] };
   }
 }
 
@@ -125,4 +126,24 @@ export function removeWeight(date) {
   if (state.weights.length) state.profile.weight = state.weights.at(-1).kg;
   save();
   return removed;
+}
+
+/* ---------- favorite exercises: [{name, sets, reps, work_seconds, rest_seconds, cue, added}] ---------- */
+const favKey = (name) => String(name || "").trim().toLowerCase();
+export const favorites = () => state.favorites;
+export const isFavorite = (name) => state.favorites.some((f) => favKey(f.name) === favKey(name));
+
+/** Star or unstar an exercise (matched by name). Returns true when it is now a favorite. */
+export function toggleFavorite(ex) {
+  const k = favKey(ex.name);
+  if (!k) return false;
+  const i = state.favorites.findIndex((f) => favKey(f.name) === k);
+  if (i >= 0) state.favorites.splice(i, 1);
+  else state.favorites.push({
+    name: String(ex.name).slice(0, 80), cue: String(ex.cue || "").slice(0, 160), reps: String(ex.reps || "").slice(0, 30),
+    sets: Math.max(1, Math.min(10, ex.sets | 0 || 3)), work_seconds: Math.max(0, Math.min(600, ex.work_seconds | 0)),
+    rest_seconds: Math.max(0, Math.min(300, ex.rest_seconds | 0)), added: Date.now(),
+  });
+  save();
+  return i < 0;
 }
