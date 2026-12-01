@@ -1,5 +1,5 @@
 // Pure food and workout math (no DOM), so it can be unit-tested in Node.
-import { bmr } from "./watch.js?v=8";
+import { bmr } from "./watch.js?v=9";
 
 /** Nutrition for `grams` of a product whose values are per 100 g. */
 export function scaleFood(per100, grams) {
@@ -54,9 +54,9 @@ export function fmtHeight(cm, unit) {
   return `${ft} ft ${inch} in`;
 }
 
-/** BMI for adults only: under 18 it needs age-and-sex percentiles, so return null. */
-export function bmi(kg, cm, age) {
-  if (isMinor(age) || !kg || !cm) return null;
+/** BMI = kg / m². Same sum at every age; under 18 it's read on age-and-sex growth charts, not adult ranges. */
+export function bmi(kg, cm) {
+  if (!kg || !cm) return null;
   return kg / (cm / 100) ** 2;
 }
 

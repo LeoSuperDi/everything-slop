@@ -9,8 +9,8 @@ A phone-first fitness tracker in plain HTML/JS (no build step).
 - **Units**: US (lb, ft and in) or metric (kg, cm), set in Settings or with the kg/lb switch; US-locale browsers
   start in US units. Weight and height are always stored in kg and cm.
 - **Under 18**: ages 9 and up are allowed. Suggested calorie goals come from the US Dietary Guidelines table for age
-  and sex (moderately active, never a deficit) and protein is 1.2 g/kg. Teens get no BMI, goal weight or red
-  "over" ring, weight change isn't coloured good or bad, Today shows a fuel-well note, and the coach is told to keep
+  and sex (moderately active, never a deficit) and protein is 1.2 g/kg. Teens see BMI with a note that it's read on
+  age-and-sex growth charts (no adult categories), and get no goal weight or red "over" ring, weight change isn't coloured good or bad, Today shows a fuel-well note, and the coach is told to keep
   workouts age-appropriate.
 - **Watch**: connects over Web Bluetooth to any watch or strap that broadcasts the standard Heart Rate profile
   (Garmin with *Broadcast Heart Rate* on, Polar, Coros, Suunto, Wahoo, Amazfit, chest straps). Calories burned come

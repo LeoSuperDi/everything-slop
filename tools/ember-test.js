@@ -47,8 +47,8 @@ async function unit() {
   assert.deepEqual(n.suggestGoals({ weight: 50, height: 160, age: 13, sex: 'f' }), { kcalGoal: 2000, proteinGoal: 60 });
   assert.deepEqual(n.suggestGoals({ weight: 65, height: 178, age: 17, sex: 'm' }), { kcalGoal: 2800, proteinGoal: 78 });
   assert.equal(n.suggestGoals({ weight: 30, height: 135, age: 9, sex: 'm' }).kcalGoal, 1800);
-  assert.equal(n.bmi(70, 175, 15), null, 'no adult BMI for teens');
-  assert.equal(Math.round(n.bmi(70, 175, 30) * 10) / 10, 22.9);
+  assert.equal(Math.round(n.bmi(70, 175) * 10) / 10, 22.9);
+  assert.equal(n.bmi(0, 175), null);
   assert.equal(Math.round(n.toUnit(100, 'lb') * 10) / 10, 220.5);
   assert.equal(Math.round(n.fromUnit(220.46, 'lb')), 100);
   assert.deepEqual(n.cmToFtIn(175), { ft: 5, inch: 9 });
@@ -250,10 +250,12 @@ async function browser() {
   await page.evaluate(() => scrollTo(0, 0));
   await shot('9-body');
 
-  // Under 18: age stepper down to 15, teen goals, no BMI or goal weight, gentle Today
+  // Under 18: age stepper down to 15, teen goals, BMI with a growth-chart note, no goal weight, gentle Today
   for (let a = await num('#ageVal'); a > 15; a--) await page.click('#ageMinus');
   assert.equal(await num('#ageVal'), 15);
-  assert.equal(await page.isVisible('#bmiRow'), false);
+  assert.equal(await page.isVisible('#bmiRow'), true, 'BMI shows for teens too');
+  assert.match(await page.textContent('#bmiVal'), /^\d+\.\d$/);
+  assert.match(await page.textContent('#aboutHint'), /growth charts/);
   assert.equal(await page.isVisible('#goalRow'), false);
   assert.equal(await page.$('#wChart line.goal'), null, 'no goal line for teens');
   await page.click('#aboutGoals');

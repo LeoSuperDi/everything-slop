@@ -1,8 +1,8 @@
-import * as store from "./lib/store.js?v=8";
-import { Watch, activeKcalPerMin, hrZone, bleSupported } from "./lib/watch.js?v=8";
-import { scanBarcode, lookupBarcode } from "./lib/barcode.js?v=8";
-import { analyzeFoodPhoto, analyzeFoodText, generateWorkout, UserError } from "./lib/claude.js?v=8";
-import { scaleFood, sumItems, suggestGoals, buildSteps, estimateWorkoutKcal, isMinor, toUnit, fromUnit, bmi, weightsInRange, weightChange, logStreak, cmToFtIn, ftInToCm, fmtHeight, favoritesWorkout, exerciseMinutes, BASE_EQUIPMENT, MACHINES, toggleEquipment, describeEquipment } from "./lib/nutrition.js?v=8";
+import * as store from "./lib/store.js?v=9";
+import { Watch, activeKcalPerMin, hrZone, bleSupported } from "./lib/watch.js?v=9";
+import { scanBarcode, lookupBarcode } from "./lib/barcode.js?v=9";
+import { analyzeFoodPhoto, analyzeFoodText, generateWorkout, UserError } from "./lib/claude.js?v=9";
+import { scaleFood, sumItems, suggestGoals, buildSteps, estimateWorkoutKcal, isMinor, toUnit, fromUnit, bmi, weightsInRange, weightChange, logStreak, cmToFtIn, ftInToCm, fmtHeight, favoritesWorkout, exerciseMinutes, BASE_EQUIPMENT, MACHINES, toggleEquipment, describeEquipment } from "./lib/nutrition.js?v=9";
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -144,13 +144,13 @@ function renderBody() {
   $("#ageVal").textContent = p.age;
   $("#heightVal").textContent = fmtHeight(p.height, u);
   $("#sexVal").textContent = p.sex === "f" ? "Female" : "Male";
-  const b = bmi(p.weight, p.height, p.age);
+  const b = bmi(p.weight, p.height);
   $("#bmiRow").hidden = b == null;
   if (b != null) $("#bmiVal").textContent = b.toFixed(1);
   $("#goalRow").hidden = teen;
   if (document.activeElement !== $("#goalWeight")) $("#goalWeight").value = p.goalWeight ? showW(p.goalWeight) : "";
   $("#aboutHint").textContent = teen
-    ? "Under 18, weight is tracked as growth: no goal weight or BMI, since teens are judged on age-and-sex growth charts, not adult numbers."
+    ? "Under 18, BMI is read on growth charts for your age and sex, not the adult ranges, so a doctor can tell you what yours means. Weight is tracked as growth, with no goal weight."
     : "";
 
   const rows = [...all].reverse();
